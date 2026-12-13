@@ -1,5 +1,6 @@
 import {browserRun} from "./engine.js";
 import {PORTS} from "./trace.js";
+import {bindBoardInput} from "./board.js";
 const INPUTS=new Set(["switches","buttons","clock"]);
 const BROWSER_LIMIT=512,LOCAL_LIMIT=128;
 const identifier=n=>typeof n==="string"&&/^[A-Za-z_][A-Za-z0-9_$]*$/.test(n);
@@ -84,10 +85,15 @@ export async function setupLive({load,fail,stop,clearLive,getProject,setBoardEna
  function setConfig(candidate){$("live-top").value=candidate.top;$("live-map").value=JSON.stringify(candidate.map,null,2);saveConfig();}
  const isLocal=()=>local&&!browserSelected,limit=()=>isLocal()?LOCAL_LIMIT:BROWSER_LIMIT;
  const ready=()=>isLocal()?"Local simulator · 50 MHz stepped clock":"Ready · "+$("live-top").value+" · switches change inputs; Step clock advances the clock.";
- let steps=[],pending=[],inFlight=0,sw=0,btn=0,busy=false,editorBusy=false,epoch=0;
+ let steps=[],pending=[],inFlight=0,sw=0,btn=0,held=0,busy=false,editorBusy=false,epoch=0;
+ const latch=$("button-latch"),runClock=$("live-clock-run");
+ let autoClock=false,autoTimer=null;
+ function pauseClock(){autoClock=false;if(autoTimer!==null){clearTimeout(autoTimer);autoTimer=null;}runClock.setAttribute("aria-pressed","false");runClock.textContent="Run clock";}
+ function scheduleClock(){if(!autoClock||autoTimer!==null||active()||editorBusy)return;autoTimer=setTimeout(()=>{autoTimer=null;if(autoClock&&!active()&&!editorBusy)enqueue(sw,latch.checked?btn:held,false,false,1);},250);}
+ document.addEventListener("visibilitychange",()=>{if(document.hidden){pauseClock();update();}});
  const inputs=[];
  function group(id,count,kind){
-  for(let i=0;i<count;i++){const b=document.createElement("button");b.type="button";b.textContent=(kind==="switches"?"SW":"BTN")+i;b.setAttribute("aria-pressed","false");b.onclick=()=>toggle(kind,i);$(id).append(b);inputs.push({b,i,kind});}
+  for(let i=0;i<count;i++){const b=document.createElement("button");b.type="button";b.textContent=(kind==="switches"?"SW":"BTN")+i;b.setAttribute("aria-pressed","false");bindBoardInput(b,kind,pressed=>toggle(kind,i,pressed));$(id).append(b);inputs.push({b,i,kind});}
  }
  group("live-switches",8,"switches");group("live-buttons",4,"buttons");
  const clock=$("live-step"),reset=$("live-reset"),start=$("live-start"),connect=$("board-connect");
@@ -97,9 +103,9 @@ export async function setupLive({load,fail,stop,clearLive,getProject,setBoardEna
  const active=()=>busy||pending.length>0;
  function update(){
   for(const {b,i,kind} of inputs){b.disabled=editorBusy;b.setAttribute("aria-pressed",String(Boolean((kind==="switches"?sw:btn)&(1<<i))));}
-  clock.disabled=editorBusy;reset.disabled=start.disabled=connect.disabled=editorBusy||active();
+  clock.disabled=editorBusy||autoClock;runClock.disabled=editorBusy;reset.disabled=start.disabled=connect.disabled=editorBusy||active();
   showInputs(sw.toString(2).padStart(8,"0"),btn.toString(2).padStart(4,"0"));
-  setBoardEnabled(!editorBusy);setPlaybackBusy(editorBusy||active());
+  setBoardEnabled(!editorBusy);setPlaybackBusy(editorBusy||active()||autoClock);
  }
  function syncTrace(s){
   if(!active()){
@@ -108,9 +114,10 @@ export async function setupLive({load,fail,stop,clearLive,getProject,setBoardEna
   }
   update();
  }
- function invalidate(resetInputs=true){
+ function invalidate(resetInputs=true,keepClock=false){
+  if(!keepClock)pauseClock();
   epoch++;busy=false;steps=[];pending=[];inFlight=0;project=null;signature=null;compiled=null;
-  if(resetInputs)sw=btn=0;
+  if(resetInputs)sw=btn=held=0;
   info.textContent=ready();update();
  }
  function setEditorBusy(value){editorBusy=value;if(value)invalidate();update();}
@@ -127,11 +134,12 @@ export async function setupLive({load,fail,stop,clearLive,getProject,setBoardEna
   if(nextProject.files.some(f=>f.name.toLowerCase()==="boardrun_wrapper.v"))throw Error("Reserved filename boardrun_wrapper.v");
   const nextSignature=JSON.stringify([nextTop,nextMap,nextProject]);
   if(force||nextSignature!==signature){
-   invalidate(false);project=nextProject;top=nextTop;mapping=nextMap;signature=nextSignature;
+   invalidate(false,true);project=nextProject;top=nextTop;mapping=nextMap;signature=nextSignature;
   }
  }
  function progress(){info.textContent="Simulating board…"+(pending.length?" "+pending.length+" queued input"+(pending.length===1?"":"s"):"")+" · outputs reflect completed steps";}
  function failed(e){
+  pauseClock();
   pending=[];steps=[];compiled=null;signature=null;
   const message="Inputs changed, but no new RTL output. Check Browser board design (DUT module and port mapping). "+String(e.message||e).slice(0,600);
   clearLive(message);info.textContent="Inputs changed · circuit not simulated. Check DUT and mapping.";
@@ -160,7 +168,7 @@ export async function setupLive({load,fail,stop,clearLive,getProject,setBoardEna
    boardInfo.title=noKnownOutputs?"No mapped output has a known value. Verify DUT mapping and reset/initialization.":"Board displays completed RTL output.";
    if(pending.length)progress();else info.textContent=(isLocal()?"Local RTL":"Browser RTL")+" · "+(isLocal()?"":top+" · ")+steps.length+"/"+limit()+" events · "+steps.reduce((n,s)=>n+s.cycles,0)+" clock pulses · "+(reused?"compiled design reused":"deterministic replay")+(noKnownOutputs?" · outputs X/Z: check mapping or reset":"");
   }catch(e){if(token===epoch)failed(e);}
-  finally{if(token===epoch){busy=false;inFlight=0;update();if(pending.length)pump();}}
+  finally{if(token===epoch){busy=false;inFlight=0;update();if(pending.length)pump();else scheduleClock();}}
  }
  function enqueue(nextSw,nextBtn,resetting=false,forceBrowser=false,cycles=0){
   if(editorBusy||(resetting&&active()))return;
@@ -169,22 +177,33 @@ export async function setupLive({load,fail,stop,clearLive,getProject,setBoardEna
    if(forceBrowser)browserSelected=true;
    prepare(forceBrowser);
    if(resetting){steps=[];pending=[];}
-   if(steps.length+pending.length+inFlight>=limit()){info.textContent="Event limit reached · reset the session before more inputs.";return;}
+   if(steps.length+pending.length+inFlight>=limit()){pauseClock();info.textContent="Event limit reached · reset the session before more inputs.";update();return;}
    sw=nextSw;btn=nextBtn;
    pending.push({switches:sw,buttons:btn,cycles});update();
    if(busy)progress();else pump();
   }catch(e){sw=nextSw;btn=nextBtn;invalidate(false);failed(e);update();}
  }
- function toggle(kind,i){if(kind==="switches")enqueue(sw^(1<<i),btn);else if(kind==="buttons")enqueue(sw,btn^(1<<i));}
- clock.onclick=()=>enqueue(sw,btn,false,false,1);reset.onclick=()=>enqueue(0,0,true);
- start.onclick=()=>enqueue(0,0,true,true);
+ function toggle(kind,i,pressed){
+  if(kind==="switches"){enqueue(sw^(1<<i),latch.checked?btn:held);return;}
+  if(kind!=="buttons")return;
+  if(latch.checked){if(pressed!==false)enqueue(sw,btn^(1<<i));return;}
+  const next=pressed?held|(1<<i):held&~(1<<i);
+  if(next===held)return;
+  held=next;enqueue(sw,held);
+ }
+ latch.onchange=()=>{held=0;if(!editorBusy&&btn!==0)enqueue(sw,0);};
+ clock.onclick=()=>enqueue(sw,latch.checked?btn:held,false,false,1);
+ runClock.onclick=()=>{if(autoClock){pauseClock();update();return;}stop();autoClock=true;runClock.setAttribute("aria-pressed","true");runClock.textContent="Pause clock";update();scheduleClock();};
+ reset.onclick=()=>{pauseClock();held=0;enqueue(0,0,true);};
+ start.onclick=()=>{pauseClock();held=0;enqueue(0,0,true,true);};
  connect.onclick=()=>{
   if(editorBusy||active())return;
+  pauseClock();held=0;
   const candidate=chooseDesign(getProject(),$("live-top").value.trim());
   if(!candidate){info.textContent="No unique conventional DUT found. Open board setup and enter your module and port mapping.";boardInfo.title=info.textContent;$("live-map").closest("details").open=true;$("live-top").scrollIntoView({block:"nearest"});return;}
   setConfig(candidate);enqueue(0,0,true,true);
  };
  $("board-setup").onclick=()=>{const details=$("dut-settings");details.open=!details.open;if(details.open){const summary=details.querySelector("summary");summary.scrollIntoView({block:"start",inline:"nearest"});summary.focus({preventScroll:true});}};
  panel.hidden=false;info.textContent=ready();update();
- return {toggle,syncTrace,refresh:update,invalidate,setEditorBusy,isBusy:()=>editorBusy||active(),leaveLive:()=>{if(!active()&&steps.length)invalidate(false);}};
+ return {toggle,syncTrace,refresh:update,invalidate,setEditorBusy,isBusy:()=>editorBusy||active(),leaveLive:()=>{pauseClock();if(!active()&&steps.length)invalidate(false);else update();}};
 }

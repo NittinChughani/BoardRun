@@ -19,3 +19,30 @@ export function digitState(signals,digit,segment){
   if(a==="0"&&s==="0") return "1";
   return a==="z"||s==="z"?"z":"x";
 }
+
+// Recover a recent repeated one-hot scan from actual trace samples, not switch values.
+// Only show a completed rotation within the documented 16 ms refresh window.
+// A changed input, unknown signal, simultaneous digit enables or expired scan
+// falls back to instantaneous pins. This is a scan preview, not measured brightness.
+export function scanPreview(trace,index){
+ const frames=trace.frames,current=frames[index],scale=trace.timescale.match(/^(1|10|100)(s|ms|us|ns|ps|fs)$/);
+ if(!current||!scale)return null;
+ const units={s:1000000000000000n,ms:1000000000000n,us:1000000000n,ns:1000000n,ps:1000n,fs:1n};
+ const tickFs=BigInt(scale[1])*units[scale[2]],windowFs=16000000000000n,now=BigInt(current.tick),base=current.signals;
+ const seen=new Map();let anchor=-1,previous=-1;
+ for(let i=index;i>=0;i--){
+  const f=frames[i],s=f.signals;
+  if((now-BigInt(f.tick))*tickFs>windowFs||s.switches!==base.switches||s.buttons!==base.buttons)break;
+  if(!/^[01]{4}$/.test(s.anodes))return null;
+  const active=[0,1,2,3].filter(d=>bit(s.anodes,d)==="0");
+  if(active.length===0)continue;
+  if(active.length!==1||!/^[01]{8}$/.test(s.segments))return null;
+  const d=active[0];
+  if(d===previous)continue;
+  if(anchor===-1)anchor=d;
+  else if(d===anchor&&seen.size>1)return Array.from({length:4},(_,i)=>seen.get(i)||null);
+  else if(seen.has(d))return null;
+  seen.set(d,s.segments);previous=d;
+ }
+ return null;
+}

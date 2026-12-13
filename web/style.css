@@ -256,3 +256,9 @@ details[open]>:not(summary){animation:br-reveal var(--motion-duration) var(--mot
 .explorer-footer #layout-reset:hover{color:#e7e7e9}
 @media(max-width:1180px){.explorer-footer{display:block}}
 @media(max-width:480px){.run-config label{gap:7px}.advanced-file-fields{grid-template-columns:minmax(0,1fr)}.advanced-file-fields label:last-child{grid-column:auto}.board-connect-bar .actions button{flex:1 1 44%}}
+
+/* Hardware controls retain immediate inputs and accessible hit targets. */
+.board-controls .board-option{display:flex;flex-direction:row;align-items:center;gap:8px;font-size:12px;color:var(--muted)}
+.board-controls .board-option input[type=checkbox]{width:auto;flex:0 0 auto;accent-color:var(--accent)}
+#live-clock-run[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}
+.board-input{touch-action:none}
