@@ -4,7 +4,7 @@ An open-source-intended virtual FPGA lab for running and verifying existing Veri
 
 ## Development status
 
-BoardRun provides real command-line RTL/testbench simulation with Icarus Verilog and timestamped Nexys2 signal playback exported from VCD. The interactive 3D board, live input/output bridge, waveform UI and web interface are not implemented yet.
+BoardRun provides real command-line RTL/testbench simulation with Icarus Verilog and timestamped Nexys2 signal playback exported from VCD. A local browser-based 3D board viewer is available for recorded traces. Live input/output, a waveform UI and hosted execution are not implemented yet.
 
 ## Run locally (trusted designs)
 
@@ -22,6 +22,19 @@ For isolated local execution, build the supplied Docker image and follow docs/ar
 ## Nexys2 playback
 
 Run the [Nexys2 fixture and export a board trace](docs/playback.md). The playback contract preserves all four digital logic states, the VCD timescale and mapped board signals without recomputing the circuit.
+
+## Browser board viewer
+
+Install Node.js 20+ and run from the repository root:
+
+```sh
+npm install
+python -m boardrun.simulate --top nexys2_tb --output build/board examples/nexys2_demo.v examples/nexys2_tb.v
+python -m boardrun.playback build/board/wave.vcd --mapping examples/nexys2_mapping.json --output build/board/playback.json
+python -m http.server 8000 --bind 127.0.0.1
+```
+
+Open http://127.0.0.1:8000/web/ and select Load demo trace. You can also open your own exported JSON file. Use a fresh output directory if the demo already exists. The 3D model is a procedural approximation rather than a dimensional replica, and the playback speed is frame-based, not real-time. Browser tests: install Chromium with `npx playwright install chromium`, generate the demo, then run `npm run test:browser` in a separate terminal without another server on port 8765.
 
 ## Compatibility
 
