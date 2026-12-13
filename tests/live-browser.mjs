@@ -16,6 +16,8 @@ try{
   const errors=[];page.on("pageerror",e=>errors.push(e.message));
   await page.goto(base+"/web/");
   await page.locator("#live-panel").waitFor({state:"visible"});
+  assert.equal(await page.title(),"BoardRun | Virtual FPGA Board Simulator");
+  assert.equal((await page.request.get(base+"/web/favicon.png")).status(),200);
   await page.locator("#board-switch-0").click();
   await page.waitForFunction(()=>document.querySelector("#signal-leds").textContent==="00000001");
   await page.locator("#board-button-0").focus();
