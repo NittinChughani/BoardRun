@@ -78,6 +78,7 @@ try{
   assert.equal(await page.locator("#board-led-0").getAttribute("data-state"),"1");
   await page.locator("#scrub").evaluate(el=>{el.value=31;el.dispatchEvent(new Event("input"));});
   assert.equal(await page.locator("#signal-leds").textContent(),"00001111");
+  await page.getByText("Board mapping and VCD settings",{exact:true}).click();
   await page.locator("#editor-wave").fill("missing.vcd");
   await page.locator("#editor-run").click();
   await page.waitForFunction(()=>!document.querySelector("#editor-run").disabled,{},{timeout:45000});
