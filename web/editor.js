@@ -4,7 +4,7 @@ const SAMPLE=[{"name":"nexys2_demo.v","content":"// A real RTL circuit, not a Ja
 const MAPPING={"switches":"nexys2_tb.sw","buttons":"nexys2_tb.btn","clock":"nexys2_tb.clk","leds":"nexys2_tb.led","segments":"nexys2_tb.seg","anodes":"nexys2_tb.an"};
 const $=id=>document.getElementById(id);
 const validName=n=>/^[A-Za-z0-9_][A-Za-z0-9_.-]{0,79}\.(v|sv|vh|svh)$/i.test(n);
-export function setupEditor({load,clear}){
+export function setupEditor({load,clear,onCompile=()=>{}}){
   let files=SAMPLE.map(f=>({...f})),active=0,busy=false,local=false;
   const settings=["editor-top","editor-generation","editor-wave","editor-map"];const key="boardrun.workspace.v1";
   function save(){try{localStorage.setItem(key,JSON.stringify({files,active,settings:Object.fromEntries(settings.map(k=>[k,$(k).value]))}));}catch{}}
@@ -34,11 +34,11 @@ export function setupEditor({load,clear}){
   refresh();
   run.disabled=false;
   run.onclick=async()=>{if(busy)return;let map;try{map=JSON.parse($("editor-map").value||"{}");}catch{clear("Invalid board mapping JSON. No current results.");say("Invalid board mapping JSON.");return;}
-    busy=true;run.disabled=true;clear("Compiling new design…");say(local?"Compiling and running locally…":"Compiling and running in browser…");$("editor-console").textContent="";
+    busy=true;run.disabled=true;onCompile(true);clear("Compiling new design…");say(local?"Compiling and running locally…":"Compiling and running in browser…");$("editor-console").textContent="";
     try{const project={files,top:$("editor-top").value.trim(),generation:$("editor-generation").value,mapping:map,wave:$("editor-wave").value.trim()};const autoMap=project.top!=="nexys2_tb"&&map&&typeof map==="object"&&!Array.isArray(map)&&Object.keys(map).length===Object.keys(MAPPING).length&&Object.entries(MAPPING).every(([k,v])=>map[k]===v);let data;if(local&&!autoMap&&map&&typeof map==="object"&&!Object.values(map).some(Array.isArray)){const r=await fetch("/api/workspace",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(project)});data=await r.json();if(!r.ok)throw Error(data.error||"Simulation request failed");}else data=await browserRun({...project,autoMap});
       $("editor-console").textContent="COMPILER\n"+(data.compileLog||"(no messages)")+"\n\nSIMULATOR\n"+(data.runLog||"(no messages)");
       say((data.ok?"Simulation completed.":data.stage==="compile"?"Compilation failed.":"Simulation failed.")+(data.waveNotice?" "+data.waveNotice:""));if(data.trace){load(data.trace,false,data.signals||[]);if(data.autoMapping){$("editor-map").value=JSON.stringify(data.autoMapping,null,2);save();}if(data.waveNotice)document.getElementById("status").textContent=data.waveNotice;}else clear(data.waveNotice||(data.ok?"No board trace produced.":"Simulation failed. No current results."));
-    }catch(e){clear("No current results: "+e.message);say(e.message);}finally{busy=false;run.disabled=false;}
+    }catch(e){clear("No current results: "+e.message);say(e.message);}finally{busy=false;run.disabled=false;onCompile(false);}
   };
   if(location.hostname==="127.0.0.1")fetch("/api/live",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(d=>{if(d?.editor===true){local=true;run.disabled=false;say("Trusted local Icarus compiler connected.");}}).catch(()=>{});
   return {project:()=>({files:files.map(f=>({...f})),generation:$("editor-generation").value})};

@@ -37,9 +37,11 @@ export function createBoard(host,onToggle){
  const clock=rect(330,206,8,8,"#35483c",svg,{id:"board-clock",rx:.7});
  const colors={"0":"#35483c","1":"#c7fa79",x:"#dca950",z:"#82b4ed"};
  function fill(el,value,on=colors["1"],off=colors["0"]){el.setAttribute("fill",value==="1"?on:value==="0"?off:colors[value]);el.dataset.state=value;}
- function apply(s){for(let i=0;i<8;i++){fill(lights[i],bit(s.leds,i));const v=bit(s.switches,i),{g,lever}=switches[i];g.dataset.state=v;g.setAttribute("aria-pressed",String(v==="1"));lever.setAttribute("y",v==="1"?268:v==="0"?283:275);fill(lever,v,"#f4f9ef","#e1e8de");}
-  for(let i=0;i<4;i++){const v=bit(s.buttons,i),{g,cap}=buttons[i];g.dataset.state=v;g.setAttribute("aria-pressed",String(v==="1"));fill(cap,v,"#a6dc68","#293330");for(let j=0;j<8;j++)fill(digits[i][j],digitState(s,i,j),"#ff583f","#3c4843");}fill(clock,s.clock);
+ function applyInputs(sw,btn){
+  for(let i=0;i<8;i++){const v=bit(sw,i),{g,lever}=switches[i];g.dataset.state=v;g.setAttribute("aria-pressed",String(v==="1"));lever.setAttribute("y",v==="1"?268:283);fill(lever,v,"#c7fa79","#e1e8de");}
+  for(let i=0;i<4;i++){const v=bit(btn,i),{g,cap}=buttons[i];g.dataset.state=v;g.setAttribute("aria-pressed",String(v==="1"));fill(cap,v,"#a6dc68","#293330");}
  }
+ function apply(s){for(let i=0;i<8;i++)fill(lights[i],bit(s.leds,i));for(let i=0;i<4;i++)for(let j=0;j<8;j++)fill(digits[i][j],digitState(s,i,j),"#ff583f","#3c4843");fill(clock,s.clock);}
  function setEnabled(enabled){for(const {g} of [...switches,...buttons])g.setAttribute("aria-disabled",String(!enabled));svg.setAttribute("aria-busy",String(!enabled));}
- host.replaceChildren(svg);apply(unknown());return {apply,setEnabled};
+ host.replaceChildren(svg);apply(unknown());applyInputs("00000000","0000");return {apply,applyInputs,setEnabled};
 }
