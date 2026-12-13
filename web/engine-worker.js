@@ -28,6 +28,10 @@ self.onmessage=async({data:p})=>{
   ivl.FS.writeFile("/ivl.conf",conf);ivl.FS.writeFile("/src.v",pre.get());
   const cr=call(ivl,["-C/ivl.conf","--","/src.v"]);compileLog=errors.get();
   if(cr!==0)throw Error("Compilation failed");
+  // The pinned WASM runtime statically registers system.vpi tasks. Its compiler
+  // still attempts a native dynamic load for compile-time metadata. Reclassify
+  // only this exact diagnostic after a successful compiler exit.
+  compileLog=compileLog.replace(/^error: Failed to open [\x27"]system\.vpi[\x27"] because:[ \t]*\r?\n[ \t]*:[ \t]*dynamic linking not enabled[ \t]*(?:\r?\n|$)/gm,"Note: browser engine uses built-in system tasks; native VPI dynamic linking is unavailable.\n");
   try{program=ivl.FS.readFile("/out.vvp");}catch{throw Error("Compilation produced no executable");}
   }
   stage="run";const vvp=await vvpFactory({print:logs.push,printErr:logs.push});
