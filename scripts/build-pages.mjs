@@ -1,4 +1,5 @@
 import {cp,mkdir,rm,writeFile} from "node:fs/promises";
+await import("./fetch-engine.mjs");
 await rm("dist",{recursive:true,force:true});
 await mkdir("dist/build/board",{recursive:true});
 await mkdir("dist/node_modules/three/examples/jsm/controls",{recursive:true});
