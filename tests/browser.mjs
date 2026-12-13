@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {spawn} from "node:child_process";
-import {mkdir,readFile} from "node:fs/promises";
+import {mkdir,readFile,writeFile} from "node:fs/promises";
 import {chromium} from "playwright";
 import {validateTrace,digitState,unknown,scanPreview} from "../web/trace.js";
 import {detectTestbench,compilerDiagnostics,exportVCD} from "../web/project-tools.js";
@@ -48,10 +48,21 @@ try{
     assert.equal(await page.locator("#wave-loading .skeleton-wave").isVisible(),true);
     assert.equal(await page.locator("#trace-loading .sk-scrub").isVisible(),true);
     await mkdir("build/layout-checks",{recursive:true});
-    await page.screenshot({path:"build/layout-checks/section-loading.png",fullPage:true,timeout:10000});
+    // Playwright screenshot waits for document.fonts.ready, which can depend
+    // on the deliberately gated startup module. Capture the already-rendered
+    // loading layout through Chromium instead, without releasing that gate.
+    const cdp=await page.context().newCDPSession(page);
+    try{
+      const {cssContentSize}=await cdp.send("Page.getLayoutMetrics");
+      const {data}=await cdp.send("Page.captureScreenshot",{
+        format:"png",fromSurface:true,captureBeyondViewport:true,
+        clip:{x:0,y:0,width:Math.ceil(cssContentSize.width),height:Math.ceil(cssContentSize.height),scale:1}
+      });
+      await writeFile("build/layout-checks/section-loading.png",Buffer.from(data,"base64"));
+    }finally{await cdp.detach();}
   }finally{releaseBoot();}
-  await page.unroute("**/viewer.js*",holdViewer);
   await page.locator("#board-svg").waitFor();
+  await page.unroute("**/viewer.js*",holdViewer);
   await page.waitForFunction(()=>document.querySelector("#wave-loading").dataset.loading==="false");
   assert.equal(await page.locator("#board-boot,#code-boot,.boot-file,.boot-tab").count(),0);
   assert.equal(await page.locator("#wave-loading .skeleton-wave").isHidden(),true);
