@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import {OrbitControls} from "three/addons/controls/OrbitControls.js";
+import {setupLive} from "./live.js";
 import {PORTS,unknown,validateTrace,bit,digitState} from "./trace.js";
 const $=id=>document.getElementById(id);
 const status=$("status"), host=$("scene");
@@ -42,7 +43,7 @@ function createBoard(){
 try{board=createBoard();board.apply(unknown());}catch(e){host.textContent="3D rendering unavailable. The signal monitor can still be used.";console.warn(e);}
 function stop(){if(timer!==null){clearInterval(timer);timer=null;}$("play").textContent="Play";}
 function render(){if(!trace)return;const f=trace.frames[index];for(const k of Object.keys(PORTS))$("signal-"+k).textContent=f.signals[k];board?.apply(f.signals);$("scrub").value=index;$("time").textContent=f.tick+" ticks · "+trace.timescale+"/tick";$("frame").textContent="Frame "+(index+1)+" / "+trace.frames.length+" · end "+trace.endTick+" ticks";$("prev").disabled=index===0;$("next").disabled=index===trace.frames.length-1;}
-function load(data){const validated=validateTrace(data);stop();trace=validated;index=0;$("scrub").max=trace.frames.length-1;$("scrub").disabled=false;$("play").disabled=false;status.textContent="Trace loaded · "+trace.frames.length+" changed states";render();}
+function load(data,atEnd=false){const validated=validateTrace(data);stop();trace=validated;index=atEnd?trace.frames.length-1:0;$("scrub").max=trace.frames.length-1;$("scrub").disabled=false;$("play").disabled=false;status.textContent="Trace loaded · "+trace.frames.length+" changed states";render();}
 let request=0;const fail=e=>{status.textContent=e.message;};
 $("demo").onclick=async()=>{const n=++request;try{const response=await fetch("../build/board/playback.json");if(!response.ok)throw Error("Generate the demo trace using the README instructions.");const data=await response.json();if(n===request)load(data);}catch(e){if(n===request)fail(e);}};
 $("file").onchange=async e=>{const n=++request;const f=e.target.files[0];try{if(!f)return;if(f.size>32*1024*1024)throw Error("Trace exceeds 32 MB");const data=JSON.parse(await f.text());if(n===request)load(data);}catch(err){if(n===request)fail(err);}finally{e.target.value="";}};
@@ -50,3 +51,5 @@ $("scrub").oninput=e=>{stop();index=Number(e.target.value);render();};
 $("prev").onclick=()=>{stop();index=Math.max(0,index-1);render();};
 $("next").onclick=()=>{stop();index=Math.min(trace.frames.length-1,index+1);render();};
 $("play").onclick=()=>{if(timer!==null){stop();return;}if(index===trace.frames.length-1){index=0;render();}$("play").textContent="Pause";timer=setInterval(()=>{if(index>=trace.frames.length-1){stop();return;}index++;render();},250);};
+
+setupLive({load,fail,stop});

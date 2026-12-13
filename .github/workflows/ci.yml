@@ -25,4 +25,5 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: python3 -m boardrun.simulate --top nexys2_tb --output build/board examples/nexys2_demo.v examples/nexys2_tb.v
       - run: python3 -m boardrun.playback build/board/wave.vcd --mapping examples/nexys2_mapping.json --output build/board/playback.json
+      - run: npm run build:pages
       - run: npm run test:browser

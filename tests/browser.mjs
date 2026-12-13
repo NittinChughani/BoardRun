@@ -4,7 +4,7 @@ import {chromium} from "playwright";
 import {validateTrace,digitState,unknown} from "../web/trace.js";
 assert.equal(digitState(unknown(),0,0),"x");
 assert.throws(()=>validateTrace({}));
-const server=spawn("python3",["-m","http.server","8765","--bind","127.0.0.1"],{stdio:"ignore"});
+const server=spawn("python3",["-m","http.server","8765","--bind","127.0.0.1","--directory","dist"],{stdio:"ignore"});
 let browser;
 try{
   for(let i=0;i<50;i++){try{if((await fetch("http://127.0.0.1:8765/web/")).ok)break;}catch{}await new Promise(r=>setTimeout(r,100));}
