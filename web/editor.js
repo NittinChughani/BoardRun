@@ -17,18 +17,128 @@ export function setupEditor({load,clear,onCompile=()=>{}}){
   const say=s=>notice.textContent=s;
   function refresh(){
     tabs.replaceChildren();const open=$("open-tabs");open.replaceChildren();
-    files.forEach((f,i)=>{const b=document.createElement("button");b.textContent=f.name;b.setAttribute("aria-label",f.name);b.type="button";b.setAttribute("aria-pressed",String(i===active));b.onclick=()=>{active=i;refresh();};tabs.append(b);const tab=b.cloneNode(true);tab.setAttribute("aria-label","Open tab "+f.name);tab.onclick=b.onclick;open.append(tab);});
+    files.forEach((f,i)=>{const b=document.createElement("button");b.textContent=f.name;b.dataset.fileIndex=String(i);b.dataset.extension=f.name.split(".").at(-1).toLowerCase();b.setAttribute("aria-label",f.name);b.type="button";b.setAttribute("aria-pressed",String(i===active));b.onclick=()=>{active=i;refresh();};tabs.append(b);const tab=b.cloneNode(true);tab.setAttribute("aria-label","Open tab "+f.name);tab.onclick=b.onclick;open.append(tab);});
     $("active-file").textContent=files[active].name;code.value=files[active].content;$("editor-name").value=files[active].name;$("editor-remove").disabled=files.length===1;position();save();
   }
+
+  // Context actions operate on the clicked file, not implicitly on the active tab.
+  const menu=$("file-context-menu"),explorer=$("explorer"),more=$("explorer-more"),collapse=$("project-collapse");
+  let menuAnchor=null,renameInput=null;
+  function closeMenu(restore=false){
+    if(menu.hidden)return;
+    menu.hidden=true;more.setAttribute("aria-expanded","false");
+    const anchor=menuAnchor;menuAnchor=null;
+    if(restore&&anchor?.isConnected)anchor.focus({preventScroll:true});
+  }
+  function selectFile(i){if(files[i]){active=i;refresh();}}
+  function focusFile(i){tabs.querySelector('[data-file-index="'+i+'"]')?.focus({preventScroll:true});}
+  function renameFile(i){
+    if(busy||!files[i])return;
+    if(tabs.hidden){tabs.hidden=false;collapse.setAttribute("aria-expanded","true");collapse.querySelector(".tree-chevron").textContent="▾";}
+    const row=tabs.querySelector('[data-file-index="'+i+'"]');
+    if(!row)return;
+    const original=files[i].name,input=document.createElement("input");
+    input.className="inline-rename";input.setAttribute("aria-label","Rename "+original);input.value=original;
+    row.replaceWith(input);renameInput=input;
+    let finished=false;
+    function finish(commit){
+      if(finished)return;
+      const name=input.value.trim();
+      if(commit&&(!validName(name)||files.some((f,j)=>j!==i&&f.name.toLowerCase()===name.toLowerCase()))){
+        input.setAttribute("aria-invalid","true");input.title="Use a unique HDL filename (.v, .sv, .vh, .svh).";say(input.title);input.focus();return;
+      }
+      finished=true;renameInput=null;
+      if(commit&&files[i]?.name===original)files[i].name=name;
+      refresh();focusFile(i);
+    }
+    input.addEventListener("keydown",ev=>{if(ev.key==="Enter"||ev.key==="Escape"){ev.preventDefault();ev.stopPropagation();finish(ev.key==="Enter");}});
+    input.addEventListener("blur",()=>{if(!finished){finished=true;renameInput=null;refresh();}});
+    input.focus();input.setSelectionRange(0,original.lastIndexOf("."));
+  }
+  function duplicateFile(i){
+    if(busy||!files[i])return;
+    if(files.length>=24){say("Maximum 24 files.");return;}
+    const f=files[i],dot=f.name.lastIndexOf("."),ext=f.name.slice(dot),stem=f.name.slice(0,dot).slice(0,65);
+    let n=1,name;do{name=stem+"_copy"+(n===1?"":n)+ext;n++;}while(files.some(x=>x.name.toLowerCase()===name.toLowerCase()));
+    files.splice(i+1,0,{name,content:f.content});active=i+1;refresh();focusFile(active);
+    say("File duplicated. Rename its module before compiling if it duplicates an existing module.");
+  }
+  function removeFile(i){
+    if(busy||!files[i]||files.length===1)return;
+    if(!confirm("Remove "+files[i].name+" from this workspace?"))return;
+    files.splice(i,1);if(active>i)active--;else if(active===i)active=Math.min(i,files.length-1);
+    refresh();focusFile(active);
+  }
+  function downloadFile(i){
+    const f=files[i];if(!f)return;
+    const url=URL.createObjectURL(new Blob([f.content],{type:"text/plain"})),a=document.createElement("a");a.href=url;a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  }
+  async function copyName(i){
+    if(!files[i])return;
+    try{await navigator.clipboard.writeText(files[i].name);say("Copied "+files[i].name+".");}catch{say("Clipboard access is unavailable. The filename can be copied from the editor settings.");}
+  }
+  function openMenu(i,x,y,anchor,projectOnly=false){
+    closeMenu();if(renameInput)renameInput.blur();
+    menuAnchor=anchor;menu.replaceChildren();
+    const item=(id,label,shortcut,action,disabled=false)=>{
+      const b=document.createElement("button");b.type="button";b.setAttribute("role","menuitem");b.dataset.action=id;b.disabled=disabled;
+      const name=document.createElement("span");name.textContent=label;b.append(name);
+      if(shortcut){const hint=document.createElement("span");hint.className="menu-shortcut";hint.textContent=shortcut;b.append(hint);}
+      b.onclick=()=>{closeMenu(true);action();};menu.append(b);
+    };
+    const separator=()=>{const hr=document.createElement("div");hr.setAttribute("role","separator");menu.append(hr);};
+    if(!projectOnly&&files[i]){
+      item("open","Open file","Enter",()=>{selectFile(i);code.focus();});
+      item("rename","Rename…","F2",()=>renameFile(i),busy);
+      item("duplicate","Duplicate file","",()=>duplicateFile(i),busy||files.length>=24);
+      item("copy","Copy filename","",()=>copyName(i));
+      item("download","Download file","",()=>downloadFile(i));
+      separator();item("delete","Delete file","Del",()=>removeFile(i),busy||files.length===1);separator();
+    }
+    item("new","New file","",()=>$("editor-add").click(),busy||files.length>=24);
+    item("import","Import files…","",()=>$("editor-import").click(),busy);
+    item("settings","Project settings","",()=>{if(!$("mapping-settings").open)$("editor-setup").click();else $("mapping-settings").querySelector("summary").focus();});
+    menu.hidden=false;menu.style.left="0px";menu.style.top="0px";
+    const rect=menu.getBoundingClientRect();
+    menu.style.left=Math.max(6,Math.min(x,innerWidth-rect.width-6))+"px";
+    menu.style.top=Math.max(6,Math.min(y,innerHeight-rect.height-6))+"px";
+    if(anchor===more)more.setAttribute("aria-expanded","true");
+    menu.querySelector("button:not(:disabled)")?.focus({preventScroll:true});
+  }
+  function context(ev){
+    const row=ev.target.closest("[data-file-index]");
+    if(!row&&!explorer.contains(ev.target))return;
+    if(ev.target.closest("input,textarea,select"))return;
+    ev.preventDefault();openMenu(row?Number(row.dataset.fileIndex):active,ev.clientX,ev.clientY,row||more,!row);
+  }
+  explorer.addEventListener("contextmenu",context);$("open-tabs").addEventListener("contextmenu",context);
+  more.onclick=()=>{if(!menu.hidden){closeMenu(true);return;}const b=more.getBoundingClientRect();openMenu(active,b.left,b.bottom+4,more);};
+  collapse.onclick=()=>{tabs.hidden=!tabs.hidden;collapse.setAttribute("aria-expanded",String(!tabs.hidden));collapse.querySelector(".tree-chevron").textContent=tabs.hidden?"▸":"▾";};
+  function fileKeys(ev){
+    const row=ev.target.closest("[data-file-index]");if(!row)return;const i=Number(row.dataset.fileIndex);
+    if(ev.key==="ContextMenu"||(ev.shiftKey&&ev.key==="F10")){ev.preventDefault();const b=row.getBoundingClientRect();openMenu(i,b.left,b.bottom,row);}
+    else if(ev.key==="F2"){ev.preventDefault();renameFile(i);}
+    else if(ev.key==="Delete"){ev.preventDefault();removeFile(i);}
+  }
+  tabs.addEventListener("keydown",fileKeys);$("open-tabs").addEventListener("keydown",fileKeys);
+  menu.addEventListener("keydown",ev=>{
+    const items=[...menu.querySelectorAll("button:not(:disabled)")],i=items.indexOf(document.activeElement);
+    if(ev.key==="Escape"){ev.preventDefault();ev.stopPropagation();closeMenu(true);}
+    else if(ev.key==="Tab"){ev.preventDefault();closeMenu(true);}
+    else if(["ArrowDown","ArrowUp","Home","End"].includes(ev.key)){ev.preventDefault();items[ev.key==="Home"?0:ev.key==="End"?items.length-1:(i+(ev.key==="ArrowDown"?1:-1)+items.length)%items.length]?.focus();}
+  });
+  document.addEventListener("pointerdown",ev=>{if(!menu.hidden&&!menu.contains(ev.target)&&!more.contains(ev.target))closeMenu();});
+  window.addEventListener("resize",()=>closeMenu());window.addEventListener("scroll",()=>closeMenu(),{passive:true});
+
   function position(){highlight();const before=code.value.slice(0,code.selectionStart).split("\n");$("editor-position").textContent="Line "+before.length+" · Column "+(before.at(-1).length+1);}
   code.oninput=()=>{files[active].content=code.value;position();save();};code.onscroll=syncScroll;
   for(const event of ["click","keyup","select"])code.addEventListener(event,position);
   code.addEventListener("keydown",e=>{if(e.key==="Tab"&&!e.shiftKey){e.preventDefault();code.setRangeText("  ",code.selectionStart,code.selectionEnd,"end");files[active].content=code.value;position();save();}});
   $("editor-name").onchange=e=>{const n=e.target.value.trim();if(!validName(n)||files.some((f,i)=>i!==active&&f.name.toLowerCase()===n.toLowerCase())){say("Invalid or duplicate HDL filename.");refresh();return;}files[active].name=n;refresh();};
-  $("editor-add").onclick=()=>{if(files.length>=24){say("Maximum 24 files.");return;}let i=1;while(files.some(f=>f.name==="module"+i+".v"))i++;files.push({name:"module"+i+".v",content:"module example;\nendmodule\n"});active=files.length-1;refresh();};
-  $("editor-remove").onclick=()=>{if(files.length>1&&confirm("Remove "+files[active].name+" from this workspace?")){files.splice(active,1);active=Math.max(0,active-1);refresh();}};
+  $("editor-add").onclick=()=>{if(busy)return;if(files.length>=24){say("Maximum 24 files.");return;}let i=1;while(files.some(f=>f.name==="module"+i+".v"))i++;files.push({name:"module"+i+".v",content:"module example;\nendmodule\n"});active=files.length-1;refresh();};
+  $("editor-remove").onclick=()=>removeFile(active);
   $("editor-import").onchange=async e=>{try{const incoming=[...e.target.files];if(files.length+incoming.length>24)throw Error("Maximum 24 files.");const next=[];for(const f of incoming){if(!validName(f.name)||f.size>65536||[...files,...next].some(x=>x.name.toLowerCase()===f.name.toLowerCase()))throw Error("Invalid, oversized or duplicate file: "+f.name);next.push({name:f.name,content:await f.text()});}files.push(...next);if(next.length)active=files.length-next.length;refresh();say("Imported "+next.length+" files.");}catch(err){say(err.message);}finally{e.target.value="";}};
-  $("editor-download").onclick=()=>{const f=files[active],url=URL.createObjectURL(new Blob([f.content],{type:"text/plain"})),a=document.createElement("a");a.href=url;a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
+  $("editor-download").onclick=()=>downloadFile(active);
   $("editor-reset").onclick=()=>{if(!confirm("Replace editor contents with the demo?"))return;files=SAMPLE.map(f=>({...f}));active=0;$("editor-top").value="nexys2_tb";$("editor-map").value=JSON.stringify(MAPPING,null,2);$("editor-wave").value="wave.vcd";refresh();};
   $("editor-switch-demo").onclick=()=>{
     if(busy||!confirm("Replace this workspace with the switch demo? Download your current files first if you need them."))return;
