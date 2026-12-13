@@ -12,6 +12,7 @@ board=createBoard(host,(kind,i)=>liveControls?.toggle(kind,i));
 function stop(){if(timer!==null){clearInterval(timer);timer=null;}$("play").textContent="Play";}
 const wave=setupWaveform(i=>{stop();index=i;render();});
 function render(){if(!trace)return;wave.update(trace,index,internalSignals);const f=trace.frames[index];for(const k of Object.keys(PORTS))$("signal-"+k).textContent=f.signals[k];board?.apply(f.signals);$("scrub").value=index;$("time").textContent=f.tick+" ticks · "+trace.timescale+"/tick";$("frame").textContent="Frame "+(index+1)+" / "+trace.frames.length+" · end "+trace.endTick+" ticks";$("prev").disabled=index===0;$("next").disabled=index===trace.frames.length-1;}
+function clear(message){stop();trace=null;internalSignals=[];index=0;const s=unknown();for(const k of Object.keys(PORTS))$("signal-"+k).textContent=s[k];board.apply(s);wave.update(null,0,[]);$("scrub").value=0;$("scrub").max=0;for(const id of ["scrub","play","prev","next"])$(id).disabled=true;$("time").textContent="—";$("frame").textContent="No frames loaded";status.textContent=message;}
 function load(data,atEnd=false,signals=[]){const validated=validateTrace(data);stop();trace=validated;internalSignals=signals;index=atEnd?trace.frames.length-1:0;$("scrub").max=trace.frames.length-1;$("scrub").disabled=false;$("play").disabled=false;status.textContent="Trace loaded · "+trace.frames.length+" changed states";render();}
 let request=0;const fail=e=>{status.textContent=e.message;};
 $("demo").onclick=async()=>{const n=++request;try{const response=await fetch("../build/board/playback.json");if(!response.ok)throw Error("Generate the demo trace using the README instructions.");const data=await response.json();if(n===request)load(data);}catch(e){if(n===request)fail(e);}};
@@ -21,5 +22,5 @@ $("prev").onclick=()=>{stop();index=Math.max(0,index-1);render();};
 $("next").onclick=()=>{stop();index=Math.min(trace.frames.length-1,index+1);render();};
 $("play").onclick=()=>{if(timer!==null){stop();return;}if(index===trace.frames.length-1){index=0;render();}$("play").textContent="Pause";timer=setInterval(()=>{if(index>=trace.frames.length-1){stop();return;}index++;render();},250);};
 
-const editor=setupEditor({load});
+const editor=setupEditor({load,clear});
 setupLive({load,fail,stop,getProject:editor.project,setBoardEnabled:enabled=>board.setEnabled(enabled)}).then(c=>{liveControls=c;board.setEnabled(true);});

@@ -1,4 +1,5 @@
 import {parseVCD} from "./vcd.js";
+import {PORTS} from "./trace.js";
 const nameOK=n=>typeof n==="string"&&/^[A-Za-z0-9_][A-Za-z0-9_.-]{0,79}\.(v|sv|vh|svh)$/i.test(n);
 const ident=n=>typeof n==="string"&&/^[A-Za-z_][A-Za-z0-9_$]*$/.test(n);
 function collector(limit){let str="";return {push:s=>{if(str.length<limit)str+=(String(s)+"\n").slice(0,limit-str.length);},get:()=>str};}
@@ -29,9 +30,9 @@ self.onmessage=async({data:p})=>{
   const rr=call(vvp,["-n","/sim.vvp"]);runLog=logs.get();
   if(rr!==0||/(^|\n)FATAL:/i.test(runLog))throw Error("Simulation failed");
   let vcd=null;try{if(vvp.FS.stat("/"+p.wave).size<=16*1024*1024)vcd=vvp.FS.readFile("/"+p.wave,{encoding:"utf8"});}catch{}
-  let trace=null,signals=[],waveNotice="";
-  if(vcd){try{const parsed=parseVCD(vcd,p.mapping);trace=parsed.trace;signals=parsed.signals;}catch(e){waveNotice=e.message;try{const parsed=parseVCD(vcd,{});trace=parsed.trace;signals=parsed.signals;}catch{}}}
+  let trace=null,signals=[],waveNotice="",autoMapping=null;
+  if(vcd){try{let mapping=p.mapping;if(p.autoMap){const raw=parseVCD(vcd,{});const names={switches:"sw",buttons:"btn",leds:"led",segments:"seg",anodes:"an",clock:"clk"};mapping=Object.fromEntries(Object.entries(names).filter(([k,n])=>raw.signals.some(s=>s.name===p.top+"."+n&&s.width===PORTS[k])).map(([k,n])=>[k,p.top+"."+n]));if(Object.keys(mapping).length){autoMapping=mapping;waveNotice="Auto-mapped "+Object.keys(mapping).join(", ")+" from "+p.top+". Unmapped signals are unknown.";}else waveNotice="No standard board signals found in "+p.top+". Set the board mapping manually.";}const parsed=parseVCD(vcd,mapping);trace=parsed.trace;signals=parsed.signals;if(!Object.keys(mapping).length&&!waveNotice)waveNotice="No board signals mapped. Set the board mapping to display results.";}catch(e){waveNotice="Board mapping unavailable: "+e.message+". Check Board mapping and VCD settings.";try{const parsed=parseVCD(vcd,{});trace=parsed.trace;signals=parsed.signals;}catch{}}}
   else waveNotice="No readable VCD found; use $dumpfile and $dumpvars.";
-  self.postMessage({ok:true,stage,compileLog,runLog,trace,signals,waveNotice});
+  self.postMessage({ok:true,stage,compileLog,runLog,trace,signals,waveNotice,autoMapping});
  }catch(e){self.postMessage({ok:false,stage,compileLog:compileLog+(stage==="compile"?String(e.message||e):""),runLog:runLog+(stage==="run"?String(e.message||e):""),trace:null,signals:[],waveNotice:""});}
 };
