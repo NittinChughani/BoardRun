@@ -85,3 +85,7 @@ See [architecture and roadmap](docs/architecture.md).
 ### Counter with LED and seven-segment output
 
 Use `examples/counter_display.v` and `examples/counter_display_tb.v` with top `counter_tb`, VCD `wave.vcd`, and `examples/counter_display_mapping.json`. For live stepping select DUT `counter` and named mapping `{"switches":"sw","buttons":"btn","clock":"clk","leds":"led","segments":"seg","anodes":"an"}`. BTN0 resets, SW0 enables counting, and each live step advances one clock. The rightmost display shows hexadecimal 0–F. Unknown or high-impedance display segments remain dark and are identified by a DISPLAY X / Z indicator; actual four-state values remain visible in the signal monitor.
+
+## Workspace layouts
+
+Workbench puts project files, the HDL editor, fixed board and controls, console, and signal analysis in one application workspace. Drag the separators or use their arrow keys to resize panels. Lab gives the board more space and provides a lower drawer with Code editor, Waveforms & trace, and Console tabs. Fullscreen expands the board and its controls to the viewport; Escape exits. On narrow displays use the Code, Board and Analyze navigation. The layout, panel sizes and explorer preference are saved on this device. The same RTL engine, editor files and mappings are used in both modes; switching layout does not restart simulation. No external hosting is required.

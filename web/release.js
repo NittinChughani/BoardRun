@@ -1,1 +1,1 @@
-export const RELEASE={"version":"0.6.5","summary":"Queue rapid board inputs, reuse compiled Verilog, preserve live settings and protect simulation results."};
+export const RELEASE={"version":"0.7.0","summary":"New Workbench and Lab layouts, resizable panels, permanent simulation toolbar and dedicated mobile navigation."};

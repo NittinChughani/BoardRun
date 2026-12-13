@@ -13,9 +13,9 @@ export function setupEditor({load,clear,onCompile=()=>{}}){
   const code=$("editor-code"),tabs=$("editor-tabs"),notice=$("editor-status"),run=$("editor-run");
   const say=s=>notice.textContent=s;
   function refresh(){
-    tabs.replaceChildren();
-    files.forEach((f,i)=>{const b=document.createElement("button");b.textContent=f.name;b.type="button";b.setAttribute("aria-pressed",String(i===active));b.onclick=()=>{active=i;refresh();};tabs.append(b);});
-    code.value=files[active].content;$("editor-name").value=files[active].name;$("editor-remove").disabled=files.length===1;position();save();
+    tabs.replaceChildren();const open=$("open-tabs");open.replaceChildren();
+    files.forEach((f,i)=>{const b=document.createElement("button");b.textContent=f.name;b.type="button";b.setAttribute("aria-pressed",String(i===active));b.onclick=()=>{active=i;refresh();};tabs.append(b);const tab=b.cloneNode(true);tab.setAttribute("aria-label","Open tab "+f.name);tab.onclick=b.onclick;open.append(tab);});
+    $("active-file").textContent=files[active].name;code.value=files[active].content;$("editor-name").value=files[active].name;$("editor-remove").disabled=files.length===1;position();save();
   }
   function position(){highlight();const before=code.value.slice(0,code.selectionStart).split("\n");$("editor-position").textContent="Line "+before.length+" · Column "+(before.at(-1).length+1);}
   code.oninput=()=>{files[active].content=code.value;position();save();};code.onscroll=syncScroll;
