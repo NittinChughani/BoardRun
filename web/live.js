@@ -4,10 +4,25 @@ const INPUTS=new Set(["switches","buttons","clock"]);
 const BROWSER_LIMIT=512,LOCAL_LIMIT=128;
 const identifier=n=>typeof n==="string"&&/^[A-Za-z_][A-Za-z0-9_$]*$/.test(n);
 function buildWrapper(top,map){
- if(!identifier(top)||top==="boardrun_live_wrapper"||!map||typeof map!=="object"||Array.isArray(map)||!Object.keys(map).length||Object.keys(map).some(k=>!Object.hasOwn(PORTS,k)||!identifier(map[k]))||new Set(Object.values(map)).size!==Object.values(map).length)throw Error("Invalid DUT port mapping");
+ if(!identifier(top)||top==="boardrun_live_wrapper"||!map||typeof map!=="object"||Array.isArray(map)||!Object.keys(map).length||Object.keys(map).some(k=>!Object.hasOwn(PORTS,k)))throw Error("Invalid DUT port mapping");
+ const connections=[],names=new Set(),unused=[];
+ function attach(port,signal){
+  if(!identifier(port)||names.has(port))throw Error("Invalid or duplicate mapped DUT port: "+port);
+  names.add(port);connections.push("."+port+"("+signal+")");
+ }
+ for(const [key,value] of Object.entries(map)){
+  if(Array.isArray(value)){
+   if(value.length!==PORTS[key]||!value.some(v=>v!==null))throw Error(key+" requires "+PORTS[key]+" pin entries with at least one mapped port");
+   value.forEach((port,bit)=>{
+    const signal=PORTS[key]===1?key:key+"["+bit+"]";
+    if(port!==null)attach(port,signal);
+    else if(!INPUTS.has(key))unused.push("assign "+signal+" = 1'bx;");
+   });
+  }else attach(value,key);
+ }
  const rows=["\x60timescale 1ns/1ps","module boardrun_live_wrapper;"];
  for(const [k,n] of Object.entries(PORTS))rows.push((INPUTS.has(k)?"reg ":"wire ")+(n>1?"["+String(n-1)+":0] ":"")+k+(INPUTS.has(k)?" = 0":"")+";");
- rows.push(top+" dut("+Object.entries(map).map(([k,v])=>"."+v+"("+k+")").join(",")+");",
+ rows.push(...unused,top+" dut("+connections.join(",")+");",
  "reg [15:0] stimulus [0:"+BROWSER_LIMIT+"]; integer i;",
  "initial begin", '$readmemh("boardrun_stimulus.hex", stimulus);',
  '$dumpfile("wave.vcd");',"$dumpvars(0,boardrun_live_wrapper);",
