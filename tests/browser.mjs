@@ -3,6 +3,9 @@ import {spawn} from "node:child_process";
 import {mkdir,readFile} from "node:fs/promises";
 import {chromium} from "playwright";
 import {validateTrace,digitState,unknown,scanPreview} from "../web/trace.js";
+import {detectTestbench,compilerDiagnostics,exportVCD} from "../web/project-tools.js";
+import {parseVCD} from "../web/vcd.js";
+import {parseUCF,liveUCFMapping} from "../web/constraints.js";
 assert.equal(digitState(unknown(),0,0),"x");
 assert.throws(()=>validateTrace({}));
 
@@ -13,6 +16,16 @@ assert.deepEqual(scanPreview(scanTrace,4),["11111001","10100100","10110000","100
 assert.equal(scanPreview(scanTrace,2),null);
 assert.equal(scanPreview({...scanTrace,timescale:"1ms"},4),null);
 assert.equal(scanPreview({...scanTrace,frames:scanFrames.map((f,i)=>i===4?{...f,signals:{...f.signals,switches:"00000001"}}:f)},4),null);
+
+
+const sampleFiles=[{name:"d.v",content:"module d(input a,output b); assign b=a; endmodule"},{name:"d_tb.v",content:"module d_tb; initial $finish; endmodule"}];
+assert.equal(detectTestbench(sampleFiles),"d_tb");
+assert.equal(detectTestbench([...sampleFiles,{name:"e_tb.v",content:"module e_tb; initial $finish; endmodule"}]),null);
+assert.deepEqual(compilerDiagnostics("/d.v:1: syntax error\nmissing.v:2: error",sampleFiles),[{file:"d.v",line:1,message:"syntax error",severity:"error"}]);
+const ucf=parseUCF('NET "a" LOC = "G18"; NET "b" LOC = "J14";',"tb.dut");
+assert.deepEqual(liveUCFMapping(ucf.mapping,"tb.dut"),{switches:["a",null,null,null,null,null,null,null],leds:["b",null,null,null,null,null,null,null]});
+const exported=exportVCD({timescale:"1ns",endTick:"20",frames:[{tick:"0",signals:unknown()},{tick:"20",signals:{...unknown(),leds:"00000011"}}]});
+assert.equal(parseVCD(exported,{leds:"board.leds"}).trace.frames.at(-1).signals.leds,"00000011");
 
 const server=spawn("python3",["-m","http.server","8765","--bind","127.0.0.1","--directory","dist"],{stdio:"ignore"});
 let browser;
@@ -99,7 +112,7 @@ try{
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   await page.setViewportSize({width:1280,height:800});
   assert.equal(await page.locator("#update-card").isHidden(),true);
-  await page.route("**/release.json*",route=>route.fulfill({json:{version:"0.8.1",summary:"Test update"}}));
+  await page.route("**/release.json*",route=>route.fulfill({json:{version:"0.8.2",summary:"Test update"}}));
   await page.evaluate(()=>window.dispatchEvent(new Event("focus")));
   await page.locator("#update-card").waitFor({state:"visible"});
   assert.equal(await page.locator("#update-title").textContent(),"BoardRun update available");
@@ -107,35 +120,38 @@ try{
   const toast=await page.locator("#update-card").boundingBox();assert.ok(toast.width<=360&&Math.abs(toast.x+toast.width-1260)<2&&Math.abs(toast.y+toast.height-780)<2);
   // Click the real refresh action. The mock server still serves this build,
   // so the requested version is pending rather than falsely marked installed.
-  await Promise.all([page.waitForURL(/release=0\.8\.1.*refresh=/),page.locator("#update-action").click()]);
+  await Promise.all([page.waitForURL(/release=0\.8\.2.*refresh=/),page.locator("#update-action").click()]);
   await page.locator("#board-svg").waitFor();
   await page.locator("#update-retry").waitFor({state:"visible"});
-  assert.equal(await page.locator("#workspace-version").textContent(),"v0.8.0");
+  assert.equal(await page.locator("#workspace-version").textContent(),"v0.8.1");
   await page.evaluate(()=>window.dispatchEvent(new Event("focus")));
   assert.equal(await page.locator("#update-card").isHidden(),true);
   await page.reload();
   await page.locator("#update-retry").waitFor({state:"visible"});
   assert.equal(await page.locator("#update-card").isHidden(),true);
   await page.unroute("**/release.json*");
-  await page.route("**/release.json*",route=>route.fulfill({json:{version:"0.8.2",summary:"Next release"}}));
+  await page.route("**/release.json*",route=>route.fulfill({json:{version:"0.8.3",summary:"Next release"}}));
   await page.evaluate(()=>window.dispatchEvent(new Event("focus")));
   await page.locator("#update-card").waitFor({state:"visible"});
   await page.locator("#update-dismiss").click();
   assert.equal(await page.locator("#update-card").isHidden(),true);
   await page.unroute("**/release.json*");
-  assert.ok(await page.evaluate(()=>[...document.scripts].filter(s=>s.type==="module").every(s=>s.src.includes("?v=0.8.0"))));
-  assert.ok(await page.evaluate(()=>performance.getEntriesByType("resource").some(e=>e.name.includes("/release.js?v=0.8.0"))));
-  await page.evaluate(()=>sessionStorage.setItem("boardrun.update.v2",JSON.stringify({pending:"0.8.0",dismissed:null})));
-  await page.goto("http://127.0.0.1:8765/web/?release=0.8.0");
+  assert.ok(await page.evaluate(()=>[...document.scripts].filter(s=>s.type==="module").every(s=>s.src.includes("?v=0.8.1"))));
+  assert.ok(await page.evaluate(()=>performance.getEntriesByType("resource").some(e=>e.name.includes("/release.js?v=0.8.1"))));
+  await page.evaluate(()=>sessionStorage.setItem("boardrun.update.v2",JSON.stringify({pending:"0.8.1",dismissed:null})));
+  await page.goto("http://127.0.0.1:8765/web/?release=0.8.1");
   await page.locator("#board-svg").waitFor();
   assert.equal(await page.locator("#update-retry").isHidden(),true);
   assert.equal(await page.locator("#update-card").isHidden(),true);
   assert.equal(await page.locator("#editor-run").isDisabled(),false);
+  await page.locator("#detect-testbench").click();
+  assert.equal(await page.locator("#editor-top").inputValue(),"nexys2_tb");
   await page.locator("#editor-run").click();
   await page.waitForFunction(()=>!document.querySelector("#editor-run").disabled,{},{timeout:45000});
   assert.match(await page.locator("#editor-status").textContent(),/^Simulation completed\./,await page.locator("#editor-console").textContent());
   assert.doesNotMatch(await page.locator("#editor-console").textContent(),/error: Failed to open [\x27"]system\.vpi/);
   assert.match(await page.locator("#editor-console").textContent(),/VCD info: dumpfile wave.vcd opened/);
+  const dl=page.waitForEvent("download");await page.locator("#export-vcd").click();assert.equal((await dl).suggestedFilename(),"boardrun-wave.vcd");
   // A real elaboration failure must remain an error, not a successful run.
   await page.locator("#editor-top").fill("missing_boardrun_root");
   await page.locator("#editor-run").click();

@@ -2,7 +2,7 @@ import {browserRun} from "./engine.js";
 import {PORTS} from "./trace.js";
 import {bindBoardInput} from "./board.js";
 const INPUTS=new Set(["switches","buttons","clock"]);
-const BROWSER_LIMIT=512,LOCAL_LIMIT=128;
+const BROWSER_LIMIT=512,LOCAL_LIMIT=128,MAX_CLOCK_PULSES=4096;
 const identifier=n=>typeof n==="string"&&/^[A-Za-z_][A-Za-z0-9_$]*$/.test(n);
 function buildWrapper(top,map){
  if(!identifier(top)||top==="boardrun_live_wrapper"||!map||typeof map!=="object"||Array.isArray(map)||!Object.keys(map).length||Object.keys(map).some(k=>!Object.hasOwn(PORTS,k)))throw Error("Invalid DUT port mapping");
@@ -24,18 +24,18 @@ function buildWrapper(top,map){
  const rows=["\x60timescale 1ns/1ps","module boardrun_live_wrapper;"];
  for(const [k,n] of Object.entries(PORTS))rows.push((INPUTS.has(k)?"reg ":"wire ")+(n>1?"["+String(n-1)+":0] ":"")+k+(INPUTS.has(k)?" = 0":"")+";");
  rows.push(...unused,top+" dut("+connections.join(",")+");",
- "reg [15:0] stimulus [0:"+BROWSER_LIMIT+"]; integer i;",
+ "reg [31:0] stimulus [0:"+BROWSER_LIMIT+"]; integer i;",
  "initial begin", '$readmemh("boardrun_stimulus.hex", stimulus);',
  '$dumpfile("wave.vcd");',"$dumpvars(0,boardrun_live_wrapper);",
  "for (i=1; i<=stimulus[0]; i=i+1) begin",
- "switches = stimulus[i][7:0]; buttons = stimulus[i][11:8]; if (stimulus[i][12]) begin #10 clock = 1; #10 clock = 0; end else begin #20; end",
+ "switches = stimulus[i][7:0]; buttons = stimulus[i][11:8]; if (stimulus[i][18:12] != 0) begin repeat (stimulus[i][18:12]) begin #10 clock = 1; #10 clock = 0; end end else begin #20; end",
  "end","#1; $finish;","end","endmodule");
  return rows.join("\n");
 }
 function encodeSteps(steps){
  const words=[steps.length,...steps.map(s=>s.switches|(s.buttons<<8)|(s.cycles<<12))];
  while(words.length<=BROWSER_LIMIT)words.push(0);
- return words.map(n=>n.toString(16).padStart(4,"0")).join("\n")+"\n";
+ return words.map(n=>n.toString(16).padStart(8,"0")).join("\n")+"\n";
 }
 
 // Detect only unambiguous conventional ANSI-style board interfaces.
@@ -59,7 +59,24 @@ function standardDesigns(files){
     ports.set(decl[4],{direction,width});
    }
    if(!valid)continue;
-   const map=Object.fromEntries(Object.entries(STANDARD).filter(([k,n])=>ports.get(n)?.direction===(INPUTS.has(k)?"input":"output")&&ports.get(n)?.width===PORTS[k]).map(([k,n])=>[k,n]));
+   const map={};
+   const aliases={switches:["sw","switch","switches"],buttons:["btn","button","buttons"],clock:["clk","clock","clk50","clk_50mhz"],leds:["led","leds","ld"],segments:["seg","segments"],anodes:["an","anodes"]};
+   for(const [key,names] of Object.entries(aliases)){
+    const direction=INPUTS.has(key)?"input":"output";
+    const matches=[...ports].filter(([name,p])=>names.includes(name.toLowerCase())&&p.direction===direction&&p.width===PORTS[key]);
+    if(matches.length===1){map[key]=matches[0][0];continue;}
+    if(matches.length)continue;
+    const bits=Array(PORTS[key]).fill(null);
+    let ambiguous=false;
+    for(const [name,p] of ports){
+     if(p.direction!==direction||p.width!==1)continue;
+     const m=name.toLowerCase().match(/^([a-z]+)_?(\d+)$/);
+     if(!m||!names.includes(m[1])||Number(m[2])>=bits.length)continue;
+     if(bits[Number(m[2])]!==null)ambiguous=true;
+     bits[Number(m[2])]=name;
+    }
+    if(!ambiguous&&bits.some(Boolean))map[key]=bits;
+   }
    // Require at least one conventional input and output; never guess nonstandard names.
    if(Object.keys(map).some(k=>INPUTS.has(k))&&Object.keys(map).some(k=>!INPUTS.has(k)))found.push({top:m[1],map,ports});
   }
@@ -85,11 +102,11 @@ export async function setupLive({load,fail,stop,clearLive,getProject,setBoardEna
  function setConfig(candidate){$("live-top").value=candidate.top;$("live-map").value=JSON.stringify(candidate.map,null,2);saveConfig();}
  const isLocal=()=>local&&!browserSelected,limit=()=>isLocal()?LOCAL_LIMIT:BROWSER_LIMIT;
  const ready=()=>isLocal()?"Local simulator · 50 MHz stepped clock":"Ready · "+$("live-top").value+" · switches change inputs; Step clock advances the clock.";
- let steps=[],pending=[],inFlight=0,sw=0,btn=0,held=0,busy=false,editorBusy=false,epoch=0;
+ let steps=[],pending=[],inFlight=0,inFlightCycles=0,sw=0,btn=0,held=0,busy=false,editorBusy=false,epoch=0;
  const latch=$("button-latch"),runClock=$("live-clock-run");
  let autoClock=false,autoTimer=null;
  function pauseClock(){autoClock=false;if(autoTimer!==null){clearTimeout(autoTimer);autoTimer=null;}runClock.setAttribute("aria-pressed","false");runClock.textContent="Run clock";}
- function scheduleClock(){if(!autoClock||autoTimer!==null||active()||editorBusy)return;autoTimer=setTimeout(()=>{autoTimer=null;if(autoClock&&!active()&&!editorBusy)enqueue(sw,latch.checked?btn:held,false,false,1);},250);}
+ function scheduleClock(){if(!autoClock||autoTimer!==null||active()||editorBusy)return;autoTimer=setTimeout(()=>{autoTimer=null;if(autoClock&&!active()&&!editorBusy)enqueue(sw,latch.checked?btn:held,false,false,Number($("clock-batch").value)||1);},250);}
  document.addEventListener("visibilitychange",()=>{if(document.hidden){pauseClock();update();}});
  const inputs=[];
  function group(id,count,kind){
@@ -116,7 +133,7 @@ export async function setupLive({load,fail,stop,clearLive,getProject,setBoardEna
  }
  function invalidate(resetInputs=true,keepClock=false){
   if(!keepClock)pauseClock();
-  epoch++;busy=false;steps=[];pending=[];inFlight=0;project=null;signature=null;compiled=null;
+  epoch++;busy=false;steps=[];pending=[];inFlight=0;inFlightCycles=0;project=null;signature=null;compiled=null;
   if(resetInputs)sw=btn=held=0;
   info.textContent=ready();update();
  }
@@ -148,7 +165,7 @@ export async function setupLive({load,fail,stop,clearLive,getProject,setBoardEna
  async function pump(){
   if(busy||editorBusy||!pending.length)return;
   const token=epoch,batch=pending.splice(0),next=[...steps,...batch];
-  busy=true;inFlight=batch.length;update();progress();
+  busy=true;inFlight=batch.length;inFlightCycles=batch.reduce((n,s)=>n+s.cycles,0);update();progress();
   try{
    let data,signals=[],reused=false;
    if(isLocal()){
@@ -168,7 +185,7 @@ export async function setupLive({load,fail,stop,clearLive,getProject,setBoardEna
    boardInfo.title=noKnownOutputs?"No mapped output has a known value. Verify DUT mapping and reset/initialization.":"Board displays completed RTL output.";
    if(pending.length)progress();else info.textContent=(isLocal()?"Local RTL":"Browser RTL")+" · "+(isLocal()?"":top+" · ")+steps.length+"/"+limit()+" events · "+steps.reduce((n,s)=>n+s.cycles,0)+" clock pulses · "+(reused?"compiled design reused":"deterministic replay")+(noKnownOutputs?" · outputs X/Z: check mapping or reset":"");
   }catch(e){if(token===epoch)failed(e);}
-  finally{if(token===epoch){busy=false;inFlight=0;update();if(pending.length)pump();else scheduleClock();}}
+  finally{if(token===epoch){busy=false;inFlight=0;inFlightCycles=0;update();if(pending.length)pump();else scheduleClock();}}
  }
  function enqueue(nextSw,nextBtn,resetting=false,forceBrowser=false,cycles=0){
   if(editorBusy||(resetting&&active()))return;
@@ -178,6 +195,7 @@ export async function setupLive({load,fail,stop,clearLive,getProject,setBoardEna
    prepare(forceBrowser);
    if(resetting){steps=[];pending=[];}
    if(steps.length+pending.length+inFlight>=limit()){pauseClock();info.textContent="Event limit reached · reset the session before more inputs.";update();return;}
+   if(!Number.isInteger(cycles)||cycles<0||cycles>64||steps.reduce((n,s)=>n+s.cycles,0)+pending.reduce((n,s)=>n+s.cycles,0)+inFlightCycles+cycles>MAX_CLOCK_PULSES){pauseClock();info.textContent="Clock history limit reached · reset session before more clock pulses.";update();return;}
    sw=nextSw;btn=nextBtn;
    pending.push({switches:sw,buttons:btn,cycles});update();
    if(busy)progress();else pump();

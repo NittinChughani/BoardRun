@@ -16,3 +16,20 @@ export function parseUCF(text,scope,variant="500"){
  if(!seen.size)throw Error("No supported Nexys2 NET/LOC assignments");
  return {mapping,matched:seen.size,ignored};
 }
+
+// Convert the verified physical pin subset to a live map only when it can be
+// represented exactly by whole buses or distinct scalar ports. Never guess.
+export function liveUCFMapping(mapping,scope){
+ const out={},used=new Set();
+ for(const [key,paths] of Object.entries(mapping)){
+  const names=paths.map(p=>p===null?null:p.slice(scope.length+1));
+  if(names.some(n=>n!==null&&!/^[A-Za-z_][A-Za-z0-9_$]*(?:\[\d+\])?$/.test(n)))throw Error("Unsupported live pin path");
+  const bits=names.map(n=>n?.match(/^([A-Za-z_][A-Za-z0-9_$]*)\[(\d+)\]$/));
+  if(bits.some(Boolean)){
+   if(!bits.every((m,i)=>m&&m[1]===bits[0][1]&&Number(m[2])===i))throw Error("Live mapping requires a complete aligned bus; use manual mapping for "+key);
+   out[key]=bits[0][1];
+  }else out[key]=names.length===1?names[0]:names;
+  for(const n of Array.isArray(out[key])?out[key]:[out[key]])if(n!==null){if(used.has(n))throw Error("Port mapped twice: "+n);used.add(n);}
+ }
+ return out;
+}
