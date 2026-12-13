@@ -7,6 +7,16 @@ import {PORTS,unknown,validateTrace,scanPreview} from "./trace.js";
 const $=id=>document.getElementById(id);
 const status=$("status"), host=$("scene");
 let board=null, trace=null, index=0, timer=null, liveControls=null, internalSignals=[],playbackBusy=false;
+// Loading reflects pending work, not timers or unknown RTL values. Warm live
+// updates leave the last completed signals visible.
+const loadingReasons=new Set();
+function setLoading(reason,value){
+ if(value)loadingReasons.add(reason);else loadingReasons.delete(reason);
+ const compile=loadingReasons.has("compile"),results=compile||loadingReasons.has("live")||loadingReasons.has("trace");
+ for(const [id,busy,content] of [["console-loading",compile,"editor-console"],["wave-loading",results,"wave-canvas"],["signals",results,"signals"]]){
+  $(id).dataset.loading=String(busy);$(content).setAttribute("aria-busy",String(busy));
+ }
+}
 const signalMotion=new WeakMap(),activeSignalMotion=new Set(),reduced=matchMedia("(prefers-reduced-motion: reduce)");
 reduced.addEventListener("change",()=>{if(reduced.matches){for(const a of activeSignalMotion)a.cancel();activeSignalMotion.clear();}});
 function showSignal(k,value){const el=$("signal-"+k);if(el.textContent===value)return;el.textContent=value;signalMotion.get(el)?.cancel();if(k==="clock"||reduced.matches||!el.getClientRects().length||typeof el.animate!=="function")return;const a=el.animate([{backgroundColor:"rgba(185,239,128,.17)"},{backgroundColor:"transparent"}],{duration:240,easing:"ease-out"});signalMotion.set(el,a);activeSignalMotion.add(a);a.onfinish=a.oncancel=()=>activeSignalMotion.delete(a);}
@@ -23,12 +33,12 @@ function render(){if(!trace)return;wave.update(trace,index,internalSignals);cons
 function clear(message){stop();$("export-vcd").disabled=true;trace=null;internalSignals=[];index=0;const s=unknown();for(const k of Object.keys(PORTS)){const el=$("signal-"+k);signalMotion.get(el)?.cancel();el.textContent=s[k];}board.apply(s);liveControls?.refresh();wave.update(null,0,[]);$("scrub").value=0;$("scrub").max=0;for(const id of ["scrub","play","prev","next"])$(id).disabled=true;$("time").textContent="—";$("frame").textContent="No frames loaded";status.textContent=message;}
 function load(data,atEnd=false,signals=[]){const validated=validateTrace(data);stop();trace=validated;internalSignals=signals;index=atEnd?trace.frames.length-1:0;$("scrub").max=trace.frames.length-1;$("scrub").disabled=false;$("play").disabled=false;status.textContent="Trace loaded · "+trace.frames.length+" changed states";render();}
 let request=0;const fail=e=>{status.textContent=e.message;};
-$("demo").onclick=async()=>{const n=++request;try{const response=await fetch("../build/board/playback.json");if(!response.ok)throw Error("Generate the demo trace using the README instructions.");const data=await response.json();if(n===request&&!playbackBusy){const valid=validateTrace(data);liveControls?.invalidate();load(valid);}}catch(e){if(n===request)fail(e);}};
-$("file").onchange=async e=>{const n=++request;const f=e.target.files[0];try{if(!f)return;if(f.size>32*1024*1024)throw Error("Trace exceeds 32 MB");const data=JSON.parse(await f.text());if(n===request){const valid=validateTrace(data);liveControls?.invalidate();load(valid); }}catch(err){if(n===request)fail(err);}finally{e.target.value="";}};
+$("demo").onclick=async()=>{const n=++request;setLoading("trace",true);try{const response=await fetch("../build/board/playback.json");if(!response.ok)throw Error("Generate the demo trace using the README instructions.");const data=await response.json();if(n===request&&!playbackBusy){const valid=validateTrace(data);liveControls?.invalidate();load(valid);}}catch(e){if(n===request)fail(e);}finally{if(n===request)setLoading("trace",false);}};
+$("file").onchange=async e=>{const n=++request;const f=e.target.files[0];if(!f){setLoading("trace",false);return;}setLoading("trace",true);try{if(f.size>32*1024*1024)throw Error("Trace exceeds 32 MB");const data=JSON.parse(await f.text());if(n===request){const valid=validateTrace(data);liveControls?.invalidate();load(valid); }}catch(err){if(n===request)fail(err);}finally{if(n===request)setLoading("trace",false);e.target.value="";}};
 $("scrub").oninput=e=>seek(Number(e.target.value));
 $("prev").onclick=()=>seek(index-1);
 $("next").onclick=()=>seek(index+1);
 $("play").onclick=()=>{if(playbackBusy||!trace)return;if(timer!==null){stop();return;}liveControls?.leaveLive();if(index===trace.frames.length-1){index=0;render();}$("play").textContent="Pause";timer=setInterval(()=>{if(index>=trace.frames.length-1){stop();return;}index++;render();},250);};
 
-const editor=setupEditor({load,clear,onCompile:value=>{if(value)request++;liveControls?.setEditorBusy(value);}});
-setupLive({load,fail,stop,clearLive:clear,getProject:editor.project,setBoardEnabled:enabled=>board.setEnabled(enabled),showInputs:(sw,btn)=>board.applyInputs(sw,btn),setPlaybackBusy:value=>{playbackBusy=value;updatePlayback();}}).then(c=>{liveControls=c;if(trace)c.syncTrace(trace.frames[index].signals);else c.refresh();});
+const editor=setupEditor({load,clear,onCompile:value=>{if(value){request++;setLoading("trace",false);}setLoading("compile",value);liveControls?.setEditorBusy(value);}});
+setupLive({load,fail,stop,clearLive:clear,getProject:editor.project,setBoardEnabled:enabled=>board.setEnabled(enabled),setLoading:value=>setLoading("live",value),showInputs:(sw,btn)=>board.applyInputs(sw,btn),setPlaybackBusy:value=>{playbackBusy=value;updatePlayback();}}).then(c=>{liveControls=c;if(trace)c.syncTrace(trace.frames[index].signals);else c.refresh();});

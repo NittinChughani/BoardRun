@@ -91,7 +91,7 @@ function chooseDesign(project,preferred,requireComplete=false){
  return null;
 }
 
-export async function setupLive({load,fail,stop,clearLive,getProject,setBoardEnabled=()=>{},showInputs=()=>{},setPlaybackBusy=()=>{}}){
+export async function setupLive({load,fail,stop,clearLive,getProject,setBoardEnabled=()=>{},setLoading=()=>{},showInputs=()=>{},setPlaybackBusy=()=>{}}){
  const $=id=>document.getElementById(id),panel=$("live-panel"),info=$("live-info");
  let local=false,project=null,top=null,mapping=null,signature=null,compiled=null,browserSelected=false;
  if(location.hostname==="127.0.0.1")try{const r=await fetch("/api/live",{cache:"no-store"});if(r.ok&&(await r.json()).available===true)local=true;}catch{}
@@ -122,7 +122,7 @@ export async function setupLive({load,fail,stop,clearLive,getProject,setBoardEna
   for(const {b,i,kind} of inputs){b.disabled=editorBusy;b.setAttribute("aria-pressed",String(Boolean((kind==="switches"?sw:btn)&(1<<i))));}
   clock.disabled=editorBusy||autoClock;runClock.disabled=editorBusy;reset.disabled=start.disabled=connect.disabled=editorBusy||active();
   showInputs(sw.toString(2).padStart(8,"0"),btn.toString(2).padStart(4,"0"));
-  setBoardEnabled(!editorBusy);setPlaybackBusy(editorBusy||active()||autoClock);
+  setBoardEnabled(!editorBusy);setLoading(busy&&steps.length===0);setPlaybackBusy(editorBusy||active()||autoClock);
  }
  function syncTrace(s){
   if(!active()){
