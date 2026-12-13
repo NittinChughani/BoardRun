@@ -9,11 +9,11 @@ const status=$("status"), host=$("scene");
 let board=null, trace=null, index=0, timer=null, liveControls=null, internalSignals=[],playbackBusy=false;
 // Loading reflects pending work, not timers or unknown RTL values. Warm live
 // updates leave the last completed signals visible.
-const loadingReasons=new Set();
+const loadingReasons=new Set(["boot"]);
 function setLoading(reason,value){
  if(value)loadingReasons.add(reason);else loadingReasons.delete(reason);
- const compile=loadingReasons.has("compile"),results=compile||loadingReasons.has("live")||loadingReasons.has("trace");
- for(const [id,busy,content] of [["console-loading",compile,"editor-console"],["wave-loading",results,"wave-canvas"],["signals",results,"signals"]]){
+ const compile=loadingReasons.has("compile")||loadingReasons.has("boot"),results=compile||loadingReasons.has("live")||loadingReasons.has("trace");
+ for(const [id,busy,content] of [["console-loading",compile,"editor-console"],["wave-loading",results,"wave-canvas"],["signals",results,"signals"],["trace-loading",results,"trace-loading"]]){
   $(id).dataset.loading=String(busy);$(content).setAttribute("aria-busy",String(busy));
  }
 }
@@ -21,6 +21,7 @@ const signalMotion=new WeakMap(),activeSignalMotion=new Set(),reduced=matchMedia
 reduced.addEventListener("change",()=>{if(reduced.matches){for(const a of activeSignalMotion)a.cancel();activeSignalMotion.clear();}});
 function showSignal(k,value){const el=$("signal-"+k);if(el.textContent===value)return;el.textContent=value;signalMotion.get(el)?.cancel();if(k==="clock"||reduced.matches||!el.getClientRects().length||typeof el.animate!=="function")return;const a=el.animate([{backgroundColor:"rgba(185,239,128,.17)"},{backgroundColor:"transparent"}],{duration:240,easing:"ease-out"});signalMotion.set(el,a);activeSignalMotion.add(a);a.onfinish=a.oncancel=()=>activeSignalMotion.delete(a);}
 const labels={switches:"Switches · SW7–0",buttons:"Buttons · BTN3–0",leds:"LEDs · LD7–0",segments:"Segments · DP–A",anodes:"Anodes · AN3–0",clock:"Clock"};
+$("signals").replaceChildren();
 for(const k of Object.keys(PORTS)){const dt=document.createElement("dt"),dd=document.createElement("dd");dt.textContent=labels[k];dd.id="signal-"+k;dd.textContent=unknown()[k];$("signals").append(dt,dd);}
 board=createBoard(host,(kind,i,pressed)=>liveControls?.toggle(kind,i,pressed));
 function stop(){if(timer!==null){clearInterval(timer);timer=null;}$("play").textContent="Play";}
@@ -41,4 +42,5 @@ $("next").onclick=()=>seek(index+1);
 $("play").onclick=()=>{if(playbackBusy||!trace)return;if(timer!==null){stop();return;}liveControls?.leaveLive();if(index===trace.frames.length-1){index=0;render();}$("play").textContent="Pause";timer=setInterval(()=>{if(index>=trace.frames.length-1){stop();return;}index++;render();},250);};
 
 const editor=setupEditor({load,clear,onCompile:value=>{if(value){request++;setLoading("trace",false);}setLoading("compile",value);liveControls?.setEditorBusy(value);}});
-setupLive({load,fail,stop,clearLive:clear,getProject:editor.project,setBoardEnabled:enabled=>board.setEnabled(enabled),setLoading:value=>setLoading("live",value),showInputs:(sw,btn)=>board.applyInputs(sw,btn),setPlaybackBusy:value=>{playbackBusy=value;updatePlayback();}}).then(c=>{liveControls=c;if(trace)c.syncTrace(trace.frames[index].signals);else c.refresh();});
+$("code-boot").remove();
+setupLive({load,fail,stop,clearLive:clear,getProject:editor.project,setBoardEnabled:enabled=>board.setEnabled(enabled),setLoading:value=>setLoading("live",value),showInputs:(sw,btn)=>board.applyInputs(sw,btn),setPlaybackBusy:value=>{playbackBusy=value;updatePlayback();}}).then(c=>{liveControls=c;if(trace)c.syncTrace(trace.frames[index].signals);else c.refresh();}).catch(e=>{status.textContent="Board initialization failed: "+e.message;}).finally(()=>setLoading("boot",false));
