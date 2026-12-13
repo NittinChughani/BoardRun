@@ -1,5 +1,5 @@
 import {RELEASE} from "./release.js";
-const $=id=>document.getElementById(id),body=document.body,root=$("workbench"),key="boardrun.layout.v2";
+const $=id=>document.getElementById(id),body=document.body,root=$("workbench"),key="boardrun.layout.v3";
 const defaults={layout:"workbench",dock:"analysis",mobile:"board",explorer:true,explorerWidth:184,editorShare:50,dockHeight:33};
 const state={...defaults};
 try{const s=JSON.parse(localStorage.getItem(key)||"null");if(s&&typeof s==="object"){if(["workbench","lab"].includes(s.layout))state.layout=s.layout;if(["code","analysis","console"].includes(s.dock))state.dock=s.dock;if(typeof s.explorer==="boolean")state.explorer=s.explorer;for(const [k,lo,hi] of [["explorerWidth",156,260],["editorShare",35,65],["dockHeight",26,50]])if(Number.isFinite(s[k]))state[k]=Math.max(lo,Math.min(hi,s[k]));}}catch{}
@@ -10,7 +10,7 @@ function render(){
  root.style.setProperty("--explorer-width",state.explorerWidth+"px");
  root.style.setProperty("--editor-share",state.editorShare+"fr");
  root.style.setProperty("--board-share",(100-state.editorShare)+"fr");
- root.style.setProperty("--dock-height",state.dockHeight+"%");
+ root.style.setProperty("--dock-height",(state.dockHeight*3)+"px");
  $("resize-explorer").setAttribute("aria-valuenow",String(state.explorerWidth));$("resize-main").setAttribute("aria-valuenow",String(state.editorShare));$("resize-dock").setAttribute("aria-valuenow",String(state.dockHeight));
  for(const id of ["workbench","lab"])$("mode-"+id).setAttribute("aria-pressed",String(state.layout===id));
  for(const id of ["code","analysis","console"])$("dock-"+id).setAttribute("aria-pressed",String(state.dock===id));
@@ -21,8 +21,8 @@ function render(){
 function change(k,v){state[k]=v;render();save();}
 $("layout-reset").onclick=()=>{Object.assign(state,{explorer:true,explorerWidth:defaults.explorerWidth,editorShare:defaults.editorShare,dockHeight:defaults.dockHeight});render();save();};
 for(const id of ["workbench","lab"])$("mode-"+id).onclick=()=>change("layout",id);
-for(const id of ["code","analysis","console"])$("dock-"+id).onclick=()=>change("dock",id);
-for(const id of ["code","board","analysis"])$("mobile-"+id).onclick=()=>{state.mobile=id;render();root.scrollTop=0;window.scrollTo({top:0,behavior:"instant"});};
+for(const id of ["code","analysis","console"])$("dock-"+id).onclick=()=>{change("dock",id);document.querySelector(".dock-tabs").scrollIntoView({block:"start"});};
+for(const id of ["code","board","analysis"])$("mobile-"+id).onclick=()=>{state.mobile=id;render();window.scrollTo({top:0,behavior:"instant"});};
 const narrow=()=>matchMedia("(max-width:1180px)").matches;
 $("explorer-toggle").onclick=()=>{
  if(narrow()&&state.mobile!=="code"){state.mobile="code";state.explorer=true;render();save();return;}
@@ -57,7 +57,7 @@ function resize(id,k,lo,hi,axis,delta){
 }
 resize("resize-explorer","explorerWidth",156,260,"x",d=>d);
 resize("resize-main","editorShare",35,65,"x",d=>d/Math.max(1,root.clientWidth-(state.explorer?state.explorerWidth:0))*100);
-resize("resize-dock","dockHeight",26,50,"y",d=>-d/Math.max(1,root.clientHeight)*100);
+resize("resize-dock","dockHeight",26,50,"y",d=>-d/3);
 for(const [proxy,target] of [["toolbar-step","live-step"],["toolbar-reset","live-reset"]]){
  const from=$(proxy),to=$(target),sync=()=>{from.disabled=to.disabled||$("live-panel").hidden;};
  from.onclick=()=>to.click();new MutationObserver(sync).observe(to,{attributes:true,attributeFilter:["disabled"]});new MutationObserver(sync).observe($("live-panel"),{attributes:true,attributeFilter:["hidden"]});sync();
