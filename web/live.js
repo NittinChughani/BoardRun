@@ -169,7 +169,7 @@ export async function setupLive({load,fail,stop,clearLive,getProject,setBoardEna
   if(!candidate){info.textContent="No unique conventional DUT found. Open board setup and enter your module and port mapping.";boardInfo.title=info.textContent;$("live-map").closest("details").open=true;$("live-top").scrollIntoView({block:"nearest"});return;}
   setConfig(candidate);enqueue(0,0,true,true);
  };
- $("board-setup").onclick=()=>{$("live-map").closest("details").open=true;$("live-top").scrollIntoView({block:"nearest"});$("live-top").focus({preventScroll:true});};
+ $("board-setup").onclick=()=>{const details=$("dut-settings");details.open=!details.open;if(details.open){const summary=details.querySelector("summary");summary.scrollIntoView({block:"start",inline:"nearest"});summary.focus({preventScroll:true});}};
  panel.hidden=false;info.textContent=ready();update();
  return {toggle,syncTrace,refresh:update,invalidate,setEditorBusy,isBusy:()=>editorBusy||active(),leaveLive:()=>{if(!active()&&steps.length)invalidate(false);}};
 }
