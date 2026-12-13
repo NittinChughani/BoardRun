@@ -6,9 +6,6 @@
     "test:browser": "node tests/browser.mjs && node tests/live-browser.mjs",
     "build:pages": "node scripts/build-pages.mjs"
   },
-  "dependencies": {
-    "three": "0.170.0"
-  },
   "devDependencies": {
     "playwright": "1.51.1"
   }

@@ -4,7 +4,7 @@ An open-source-intended virtual FPGA lab for running and verifying existing Veri
 
 ## Development status
 
-BoardRun provides real command-line RTL/testbench simulation with Icarus Verilog and timestamped Nexys2 signal playback exported from VCD. A local browser-based 3D board viewer is available for recorded traces. Local stepped RTL input is available for trusted designs. GitHub Pages serves the browser application and a pinned Icarus Verilog WebAssembly engine. The browser also includes an HDL editor and mapped board waveform viewer. Compilation and simulation run inside a browser worker, not a hosted execution service.
+BoardRun provides real command-line RTL/testbench simulation with Icarus Verilog and timestamped Nexys2 signal playback exported from VCD. A fixed top-view interactive Nexys2 illustration is available for live input stepping and recorded traces. Local stepped RTL input is available for trusted designs. GitHub Pages serves the browser application and a pinned Icarus Verilog WebAssembly engine. The browser also includes an HDL editor and mapped board waveform viewer. Compilation and simulation run inside a browser worker, not a hosted execution service.
 
 ## Run locally (trusted designs)
 
@@ -34,11 +34,11 @@ python -m boardrun.playback build/board/wave.vcd --mapping examples/nexys2_mappi
 python -m http.server 8000 --bind 127.0.0.1
 ```
 
-Open http://127.0.0.1:8000/web/ and select Load demo trace. You can also open your own exported JSON file. Use a fresh output directory if the demo already exists. The 3D model is a procedural approximation rather than a dimensional replica, and the playback speed is frame-based, not real-time. Browser tests: install Chromium with `npx playwright install chromium`, generate the demo, then run `npm run test:browser` in a separate terminal without another server on port 8765.
+Open http://127.0.0.1:8000/web/ and select Load demo trace. You can also open your own exported JSON file. Use a fresh output directory if the demo already exists. The fixed 2D illustration is a visual approximation rather than a dimensional replica, and the playback speed is frame-based, not real-time. Browser tests: install Chromium with `npx playwright install chromium`, generate the demo, then run `npm run test:browser` in a separate terminal without another server on port 8765.
 
 ## GitHub Pages
 
-The website is published through the Publish website workflow. Enable GitHub Actions as the source in Settings → Pages, then run that workflow if it has not run automatically. The site is intended at https://nittinchughani.github.io/BoardRun/. The build includes a genuine Icarus-generated demo and bundled Three.js assets; the browser runs Verilog in a WebAssembly worker on the user's device.
+The website is published through the Publish website workflow. Enable GitHub Actions as the source in Settings → Pages, then run that workflow if it has not run automatically. The site is intended at https://nittinchughani.github.io/BoardRun/. The build includes a genuine Icarus-generated demo ; the browser runs Verilog in a WebAssembly worker on the user's device.
 
 ## Local board control
 
@@ -70,11 +70,11 @@ Editor files and settings are saved locally in browser storage. The local compil
 
 ## Browser simulation and update notices
 
-GitHub Pages includes a pinned WebAssembly build of Icarus Verilog, provided by VeriSim. Browser jobs are isolated from the UI in a worker and terminated after 30 seconds. The browser engine supports a subset of the upstream simulator; native plugins and physical device timing are not supported. The generated board wrapper replays input history, so this is stepped RTL, not a persistent real-time FPGA simulation. Use the separate DUT name and named port mapping, then click Start browser board session. Clicking 3D switches and buttons uses the same controls. UCF import translates supported Nexys2 NET/LOC pins into per-bit **testbench waveform** mappings; it does not synthesize, set I/O voltage, validate direction or automatically derive live DUT ports. Select the correct 500K or 1200K pin variant. Unknown pins and unsupported constraints are ignored and counted. The waveform picker includes internal digital nets from browser-generated VCD files (bounded to 2048 signals and 300,000 changes).
+GitHub Pages includes a pinned WebAssembly build of Icarus Verilog, provided by VeriSim. Browser jobs are isolated from the UI in a worker and terminated after 30 seconds. The browser engine supports a subset of the upstream simulator; native plugins and physical device timing are not supported. The generated board wrapper replays input history, so this is stepped RTL, not a persistent real-time FPGA simulation. Use the separate DUT name and named port mapping, then click any switch or pushbutton on the board to begin; use Start new board session to capture edited HDL or a different DUT. The matching accessible controls sit immediately below the board. UCF import translates supported Nexys2 NET/LOC pins into per-bit **testbench waveform** mappings; it does not synthesize, set I/O voltage, validate direction or automatically derive live DUT ports. Select the correct 500K or 1200K pin variant. Unknown pins and unsupported constraints are ignored and counted. The waveform picker includes internal digital nets from browser-generated VCD files (bounded to 2048 signals and 300,000 changes).
 
 Build downloads engine files at the pinned VeriSim revision from GitHub only. License, source links and build scripts are published under web/engine/. Icarus Verilog and the VeriSim port retain GPL v2 or later terms; BoardRun's own license selection remains separate. See https://github.com/senolgulgonul/verisim/tree/3006b77269aede691484a541d8673e8d2201ea0a and https://github.com/steveicarus/iverilog/tree/c7530db.
 
-The release card displays each version once and checks the published release JSON on focus and every minute. Browser project data is not sent to an external server. Local opt-in compiler remains available for trusted projects.
+The small bottom-right update card appears only when a newer published version is detected on focus or during the minute-based check. Update now refreshes; Later dismisses the notification for the current page. Browser project data is not sent to an external server. Local opt-in compiler remains available for trusted projects.
 
 ## Compatibility
 
