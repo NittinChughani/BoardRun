@@ -89,10 +89,7 @@ function resize(id,k,lo,hi,axis,delta){
 resize("resize-explorer","explorerWidth",156,260,"x",d=>d);
 resize("resize-main","editorShare",35,65,"x",d=>d/Math.max(1,root.clientWidth-(state.explorer?state.explorerWidth:0))*100);
 resize("resize-dock","dockHeight",26,50,"y",d=>-d/3);
-for(const [proxy,target] of [["toolbar-step","live-step"],["toolbar-reset","live-reset"]]){
- const from=$(proxy),to=$(target),sync=()=>{from.disabled=to.disabled||$("live-panel").hidden;};
- from.onclick=()=>{if(narrow()&&state.mobile!=="board"){state.mobile="board";render();}window.scrollTo({top:0,behavior:"instant"});to.click();};new MutationObserver(sync).observe(to,{attributes:true,attributeFilter:["disabled"]});new MutationObserver(sync).observe($("live-panel"),{attributes:true,attributeFilter:["hidden"]});sync();
-}
+
 const expand=$("board-fullscreen"),hardware=$("hardware-pane");let expanded=false;
 function setExpanded(value){
  if(expanded===value)return;expanded=value;body.classList.toggle("board-expanded",value);

@@ -109,3 +109,9 @@ The Explorer shows the current flat HDL project in a collapsible file tree. Righ
 ### Motion and feedback
 
 BoardRun uses short, interruptible motion to indicate state changes: arrow shift and fast-forward on simulation actions, confirmation pulses on input and compiler feedback, reveal transitions for settings, menus and update cards, and subtle stage emphasis on completed or failed compilation. Workspace transitions replay when panels reappear. The waveform and all real HDL outputs update immediately; no animation modifies simulated time, signal values or hit targets. CSS and the Web Animations API are sufficient, with no additional dependency. The operating system's reduced-motion preference disables decorative motion.
+
+### Essential workspace
+
+The main editor shows only the simulation top and HDL. File rename/remove, language generation, VCD and UCF mapping are available in project settings or file context actions. Board clock/reset controls appear once alongside connection controls; alternate accessible switch/button controls and example projects are collapsed until needed. The default demo supports every hexadecimal digit. Existing saved HDL is not replaced automatically.
+
+Browser live mapping supports whole-port bus names and bit-0-first arrays of scalar DUT port names (exact board bus length, null for unused pins), for example `{"switches":["a","b",null,null,null,null,null,null],"leds":["y",null,null,null,null,null,null,null]}`. Unmapped output bits are X. This is RTL simulation, not pin-level synthesis; UCF import remains a playback mapping feature, and custom scalar-port configurations use the browser engine via Apply mapping & connect. The native local simulator retains its original mapping interface.
