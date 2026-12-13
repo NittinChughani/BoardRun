@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import {spawn} from "node:child_process";
+import {mkdir} from "node:fs/promises";
 import {chromium} from "playwright";
 import {validateTrace,digitState,unknown} from "../web/trace.js";
 assert.equal(digitState(unknown(),0,0),"x");
@@ -17,12 +18,18 @@ try{
   assert.equal(await page.locator("#editor-pane").isVisible(),true);
   assert.equal(await page.locator("#hardware-pane").isVisible(),true);
   assert.equal(await page.locator("#console-pane").isVisible(),true);
+  await mkdir("build/layout-checks",{recursive:true});
+  await page.screenshot({path:"build/layout-checks/workbench.png",fullPage:true});
+  const waveHeight=(await page.locator("#wave-canvas").boundingBox()).height;
+  await page.locator("#resize-dock").press("ArrowUp");
+  assert.ok((await page.locator("#wave-canvas").boundingBox()).height>waveHeight);
   await page.locator("#resize-main").press("ArrowRight");
   assert.equal(await page.locator("#resize-main").getAttribute("aria-valuenow"),"53");
   await page.locator("#explorer-toggle").click();
   assert.equal(await page.locator("#explorer").isHidden(),true);
   await page.locator("#explorer-toggle").click();
   await page.locator("#mode-lab").click();
+  await page.screenshot({path:"build/layout-checks/lab.png",fullPage:true});
   assert.equal(await page.locator("#editor-pane").isHidden(),true);
   assert.equal(await page.locator("#hardware-pane").isVisible(),true);
   await page.locator("#explorer-toggle").click();
@@ -98,6 +105,11 @@ try{
   await page.unroute("**/release.json*");
   assert.ok(await page.evaluate(()=>[...document.scripts].filter(s=>s.type==="module").every(s=>s.src.includes("?v=0.7.4"))));
   assert.ok(await page.evaluate(()=>performance.getEntriesByType("resource").some(e=>e.name.includes("/release.js?v=0.7.4"))));
+  await page.evaluate(()=>sessionStorage.setItem("boardrun.update.v2",JSON.stringify({pending:"0.7.4",dismissed:null})));
+  await page.goto("http://127.0.0.1:8765/web/?release=0.7.4");
+  await page.locator("#board-svg").waitFor();
+  assert.equal(await page.locator("#update-retry").isHidden(),true);
+  assert.equal(await page.locator("#update-card").isHidden(),true);
   assert.equal(await page.locator("#editor-run").isDisabled(),false);
   await page.locator("#editor-run").click();
   await page.waitForFunction(()=>!document.querySelector("#editor-run").disabled,{},{timeout:45000});
@@ -120,7 +132,7 @@ try{
   assert.match(await page.locator("#wave-value").textContent(),/11111100/);
   assert.equal(await page.locator("#board-switch-0").getAttribute("aria-pressed"),"true");
   assert.equal(await page.getByRole("button",{name:"SW0",exact:true}).getAttribute("aria-pressed"),"true");
-  await page.locator("#live-reset").click();
+  await page.locator("#toolbar-reset").click();
   await page.waitForFunction(()=>document.querySelector("#signal-leds").textContent==="00000000",{},{timeout:45000});
   await page.locator("#board-switch-0").click();
   await page.waitForFunction(()=>document.querySelector("#signal-leds").textContent==="00000001",{},{timeout:45000});
@@ -273,6 +285,7 @@ try{
   await page.locator("#board-setup").click();
   await page.locator("#live-map").click();
   await page.locator("#board-setup").click();
+  await page.screenshot({path:"build/layout-checks/mobile.png",fullPage:true});
   await page.setViewportSize({width:320,height:640});
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   await page.locator("#board-switch-0").scrollIntoViewIfNeeded();

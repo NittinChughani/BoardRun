@@ -11,6 +11,8 @@ function render(){
  root.style.setProperty("--editor-share",state.editorShare+"fr");
  root.style.setProperty("--board-share",(100-state.editorShare)+"fr");
  root.style.setProperty("--dock-height",(state.dockHeight*3)+"px");
+ root.style.setProperty("--wave-height",(state.dockHeight*5+30)+"px");
+ root.style.setProperty("--lab-code-height",(state.dockHeight*5+260)+"px");
  $("resize-explorer").setAttribute("aria-valuenow",String(state.explorerWidth));$("resize-main").setAttribute("aria-valuenow",String(state.editorShare));$("resize-dock").setAttribute("aria-valuenow",String(state.dockHeight));
  for(const id of ["workbench","lab"])$("mode-"+id).setAttribute("aria-pressed",String(state.layout===id));
  for(const id of ["code","analysis","console"])$("dock-"+id).setAttribute("aria-pressed",String(state.dock===id));
@@ -20,13 +22,13 @@ function render(){
 }
 function change(k,v){state[k]=v;render();save();}
 $("layout-reset").onclick=()=>{Object.assign(state,{explorer:true,explorerWidth:defaults.explorerWidth,editorShare:defaults.editorShare,dockHeight:defaults.dockHeight});render();save();};
-for(const id of ["workbench","lab"])$("mode-"+id).onclick=()=>change("layout",id);
+for(const id of ["workbench","lab"])$("mode-"+id).onclick=()=>{change("layout",id);window.scrollTo({top:0,behavior:"instant"});};
 for(const id of ["code","analysis","console"])$("dock-"+id).onclick=()=>{change("dock",id);document.querySelector(".dock-tabs").scrollIntoView({block:"start"});};
 for(const id of ["code","board","analysis"])$("mobile-"+id).onclick=()=>{state.mobile=id;render();window.scrollTo({top:0,behavior:"instant"});};
 const narrow=()=>matchMedia("(max-width:1180px)").matches;
 $("explorer-toggle").onclick=()=>{
- if(narrow()&&state.mobile!=="code"){state.mobile="code";state.explorer=true;render();save();return;}
- if(!narrow()&&state.layout==="lab"&&state.dock!=="code"){state.dock="code";state.explorer=true;render();save();return;}
+ if(narrow()&&state.mobile!=="code"){state.mobile="code";state.explorer=true;render();save();window.scrollTo({top:0,behavior:"instant"});return;}
+ if(!narrow()&&state.layout==="lab"&&state.dock!=="code"){state.dock="code";state.explorer=true;render();save();$("editor-pane").scrollIntoView({block:"start"});return;}
  change("explorer",!state.explorer);
 };
 const mapping=$("mapping-settings"),dut=$("dut-settings");
@@ -35,7 +37,7 @@ for(const detail of [mapping,dut])detail.addEventListener("toggle",syncDetails);
 $("editor-setup").onclick=()=>{mapping.open=!mapping.open;syncDetails();if(mapping.open){mapping.querySelector("summary").scrollIntoView({block:"start",inline:"nearest"});mapping.querySelector("summary").focus({preventScroll:true});}};
 syncDetails();
 const header=document.querySelector(".app-header");
-new ResizeObserver(()=>body.style.setProperty("--header-height",header.offsetHeight+"px")).observe(header);
+new ResizeObserver(()=>document.documentElement.style.setProperty("--header-height",header.offsetHeight+"px")).observe(header);
 const toolbarStatus=$("toolbar-status"),compilerStatus=$("editor-status");
 function statusSync(){
  const message=compilerStatus.textContent;
@@ -60,7 +62,7 @@ resize("resize-main","editorShare",35,65,"x",d=>d/Math.max(1,root.clientWidth-(s
 resize("resize-dock","dockHeight",26,50,"y",d=>-d/3);
 for(const [proxy,target] of [["toolbar-step","live-step"],["toolbar-reset","live-reset"]]){
  const from=$(proxy),to=$(target),sync=()=>{from.disabled=to.disabled||$("live-panel").hidden;};
- from.onclick=()=>to.click();new MutationObserver(sync).observe(to,{attributes:true,attributeFilter:["disabled"]});new MutationObserver(sync).observe($("live-panel"),{attributes:true,attributeFilter:["hidden"]});sync();
+ from.onclick=()=>{if(narrow()&&state.mobile!=="board"){state.mobile="board";render();}window.scrollTo({top:0,behavior:"instant"});to.click();};new MutationObserver(sync).observe(to,{attributes:true,attributeFilter:["disabled"]});new MutationObserver(sync).observe($("live-panel"),{attributes:true,attributeFilter:["hidden"]});sync();
 }
 const expand=$("board-fullscreen"),hardware=$("hardware-pane");let expanded=false;
 function setExpanded(value){
