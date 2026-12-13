@@ -25,9 +25,10 @@ try{
   await page.locator("#mode-lab").click();
   assert.equal(await page.locator("#editor-pane").isHidden(),true);
   assert.equal(await page.locator("#hardware-pane").isVisible(),true);
-  await page.locator("#dock-code").click();
+  await page.locator("#explorer-toggle").click();
   assert.equal(await page.locator("#editor-pane").isVisible(),true);
-  await page.locator("#dock-console").click();
+  assert.equal(await page.locator("#explorer").isVisible(),true);
+  await page.locator("#toolbar-status").click();
   assert.equal(await page.locator("#console-pane").isVisible(),true);
   await page.locator("#dock-analysis").click();
   assert.equal(await page.locator("#analysis-pane").isVisible(),true);
@@ -193,7 +194,7 @@ try{
   assert.equal(await page.locator("body").getAttribute("data-layout"),"lab");
   await page.locator("#mode-workbench").click();
   await page.setViewportSize({width:390,height:844});
-  await page.locator("#mobile-code").click();
+  await page.locator("#explorer-toggle").click();
   assert.equal(await page.locator("#editor-pane").isVisible(),true);
   assert.equal(await page.locator("#hardware-pane").isHidden(),true);
   await page.locator("#mobile-analysis").click();

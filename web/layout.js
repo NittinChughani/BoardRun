@@ -21,7 +21,23 @@ function change(k,v){state[k]=v;render();save();}
 for(const id of ["workbench","lab"])$("mode-"+id).onclick=()=>change("layout",id);
 for(const id of ["code","analysis","console"])$("dock-"+id).onclick=()=>change("dock",id);
 for(const id of ["code","board","analysis"])$("mobile-"+id).onclick=()=>{state.mobile=id;render();root.scrollTop=0;};
-$("explorer-toggle").onclick=()=>change("explorer",!state.explorer);
+const narrow=()=>matchMedia("(max-width:1000px)").matches;
+$("explorer-toggle").onclick=()=>{
+ if(narrow()&&state.mobile!=="code"){state.mobile="code";state.explorer=true;render();save();return;}
+ if(!narrow()&&state.layout==="lab"&&state.dock!=="code"){state.dock="code";state.explorer=true;render();save();return;}
+ change("explorer",!state.explorer);
+};
+const header=document.querySelector(".app-header");
+new ResizeObserver(()=>body.style.setProperty("--header-height",header.offsetHeight+"px")).observe(header);
+const toolbarStatus=$("toolbar-status"),compilerStatus=$("editor-status");
+function statusSync(){
+ const message=compilerStatus.textContent;
+ const phase=/failed|invalid|error|timed out/i.test(message)?"error":/compiling and running/i.test(message)?"busy":/simulation completed/i.test(message)?"done":"idle";
+ toolbarStatus.dataset.phase=phase;toolbarStatus.textContent=phase==="error"?"Check console":phase==="busy"?"Running…":phase==="done"?"Run complete":"Console";
+ toolbarStatus.title=message;toolbarStatus.setAttribute("aria-label","Open compiler console · "+toolbarStatus.textContent);
+}
+toolbarStatus.onclick=()=>{if(narrow()){state.mobile="analysis";render();}else if(state.layout==="lab")change("dock","console");$("console-pane").scrollIntoView({block:"nearest"});$("editor-console").focus({preventScroll:true});};
+new MutationObserver(statusSync).observe(compilerStatus,{childList:true,characterData:true,subtree:true});statusSync();
 // Pointer capture and keyboard operation share the same bounded sizing values.
 function resize(id,k,lo,hi,axis,delta){
  const el=$(id);let origin=null;
