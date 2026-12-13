@@ -349,12 +349,14 @@ try{
   await page.locator("#explorer-toggle").click();
   assert.equal(await page.locator("#editor-pane").isVisible(),true);
   assert.equal(await page.locator("#hardware-pane").isHidden(),true);
-  await page.locator("#mobile-analysis").click();
-  assert.equal(await page.locator("#analysis-pane").isVisible(),true);
+  // The Explorer belongs to Code view; exercise its touch-accessible menu there.
   await page.locator("#explorer-more").click();
   assert.equal(await page.locator("#file-context-menu").isVisible(),true);
   assert.ok(await page.locator("#file-context-menu").evaluate(e=>{const r=e.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.bottom<=innerHeight;}));
   await page.keyboard.press("Escape");
+  await page.locator("#mobile-analysis").click();
+  assert.equal(await page.locator("#analysis-pane").isVisible(),true);
+  assert.equal(await page.locator("#explorer").isHidden(),true);
   await page.locator("#mobile-board").click();
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   await page.locator("#board-setup").click();
