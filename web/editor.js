@@ -139,7 +139,14 @@ export function setupEditor({load,clear,onCompile=()=>{}}){
   $("editor-remove").onclick=()=>removeFile(active);
   $("editor-import").onchange=async e=>{try{const incoming=[...e.target.files];if(files.length+incoming.length>24)throw Error("Maximum 24 files.");const next=[];for(const f of incoming){if(!validName(f.name)||f.size>65536||[...files,...next].some(x=>x.name.toLowerCase()===f.name.toLowerCase()))throw Error("Invalid, oversized or duplicate file: "+f.name);next.push({name:f.name,content:await f.text()});}files.push(...next);if(next.length)active=files.length-next.length;refresh();say("Imported "+next.length+" files.");}catch(err){say(err.message);}finally{e.target.value="";}};
   $("editor-download").onclick=()=>downloadFile(active);
-  $("editor-reset").onclick=()=>{if(!confirm("Replace editor contents with the demo?"))return;files=SAMPLE.map(f=>({...f}));active=0;$("editor-top").value="nexys2_tb";$("editor-map").value=JSON.stringify(MAPPING,null,2);$("editor-wave").value="wave.vcd";refresh();};
+  $("editor-reset").onclick=()=>{
+    if(busy||!confirm("Replace this workspace with the starter demo? Download your current files first if you need them."))return;
+    onCompile(true);clear("Starter demo loaded. Connecting board…");
+    files=SAMPLE.map(f=>({...f}));active=0;$("editor-top").value="nexys2_tb";$("editor-generation").value="2012";$("editor-map").value=JSON.stringify(MAPPING,null,2);$("editor-wave").value="wave.vcd";
+    $("live-top").value="nexys2_demo";$("live-map").value=JSON.stringify(SWITCH_PORTS,null,2);
+    for(const id of ["live-top","live-map"])$(id).dispatchEvent(new Event("input",{bubbles:true}));
+    refresh();onCompile(false);$("board-connect").click();
+  };
   $("editor-switch-demo").onclick=()=>{
     if(busy||!confirm("Replace this workspace with the switch demo? Download your current files first if you need them."))return;
     onCompile(true);
@@ -149,7 +156,7 @@ export function setupEditor({load,clear,onCompile=()=>{}}){
     $("editor-wave").value="wave.vcd";$("editor-map").value=JSON.stringify(SWITCH_MAP,null,2);
     $("live-top").value="switch_display";$("live-map").value=JSON.stringify(SWITCH_PORTS,null,2);
     for(const id of ["live-top","live-map"])$(id).dispatchEvent(new Event("input",{bubbles:true}));
-    refresh();onCompile(false);say("Switch demo loaded. LEDs mirror all eight switches; BTN0 selects the displayed nibble.");
+    refresh();onCompile(false);say("Switch display loaded. SW3–SW0 show 0–F; BTN0 selects the upper four switches. Step clock is not needed.");
     $("board-connect").click();
   };
   $("editor-map").value=JSON.stringify(MAPPING,null,2);

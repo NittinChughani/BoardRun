@@ -24,6 +24,21 @@ class LiveTests(unittest.TestCase):
             self.assertEqual(trace["frames"][-1]["signals"]["leds"], "00000101")
             self.assertEqual(trace["frames"][-1]["signals"]["segments"], "xxxxxxxx")
 
+    def test_input_changes_do_not_clock_counter(self):
+        trace = run_steps([ROOT / "examples/up_down_counter.v"], "up_down_counter", DEFAULT_PORTS,
+                          [{"switches": 0, "buttons": 1, "cycles": 0},
+                           {"switches": 0, "buttons": 0, "cycles": 0},
+                           {"switches": 0, "buttons": 0, "cycles": 3},
+                           {"switches": 1, "buttons": 0, "cycles": 0}])
+        signals = trace["frames"][-1]["signals"]
+        self.assertEqual(signals["leds"], "00000011")
+        self.assertEqual(signals["segments"], "10110000")
+        trace = run_steps([ROOT / "examples/up_down_counter.v"], "up_down_counter", DEFAULT_PORTS,
+                          [{"switches": 0, "buttons": 1, "cycles": 0},
+                           {"switches": 0, "buttons": 0, "cycles": 3},
+                           {"switches": 1, "buttons": 0, "cycles": 2}])
+        self.assertEqual(trace["frames"][-1]["signals"]["leds"], "00000001")
+
     def test_reject_invalid_input(self):
         for value in (256, -1, True, "1;"):
             with self.subTest(value=value), self.assertRaises(ValueError):
