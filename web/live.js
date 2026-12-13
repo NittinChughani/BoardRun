@@ -4,7 +4,7 @@ import {bindBoardInput} from "./board.js";
 const INPUTS=new Set(["switches","buttons","clock"]);
 const BROWSER_LIMIT=512,LOCAL_LIMIT=128,MAX_CLOCK_PULSES=4096;
 const identifier=n=>typeof n==="string"&&/^[A-Za-z_][A-Za-z0-9_$]*$/.test(n);
-function buildWrapper(top,map){
+function buildWrapper(top,map,ports=null){
  if(!identifier(top)||top==="boardrun_live_wrapper"||!map||typeof map!=="object"||Array.isArray(map)||!Object.keys(map).length||Object.keys(map).some(k=>!Object.hasOwn(PORTS,k)))throw Error("Invalid DUT port mapping");
  const connections=[],names=new Set(),unused=[];
  function attach(port,signal){
@@ -19,6 +19,9 @@ function buildWrapper(top,map){
     if(port!==null)attach(port,signal);
     else if(!INPUTS.has(key))unused.push("assign "+signal+" = 1'bx;");
    });
+  }else if(key==="segments"&&ports?.get(value)?.direction==="output"&&ports.get(value).width===7){
+   // Nexys2 CA–CG are active low. A seven-bit DUT omits DP; leave DP off.
+   attach(value,"segments[6:0]");unused.push("assign segments[7] = 1'b1;");
   }else attach(value,key);
  }
  const rows=["\x60timescale 1ns/1ps","module boardrun_live_wrapper;"];
@@ -63,7 +66,7 @@ function standardDesigns(files){
    const aliases={switches:["sw","switch","switches"],buttons:["btn","button","buttons"],clock:["clk","clock","clk50","clk_50mhz"],leds:["led","leds","ld"],segments:["seg","segments"],anodes:["an","anodes"]};
    for(const [key,names] of Object.entries(aliases)){
     const direction=INPUTS.has(key)?"input":"output";
-    const matches=[...ports].filter(([name,p])=>names.includes(name.toLowerCase())&&p.direction===direction&&p.width===PORTS[key]);
+    const matches=[...ports].filter(([name,p])=>names.includes(name.toLowerCase())&&p.direction===direction&&(p.width===PORTS[key]||key==="segments"&&p.width===7));
     if(matches.length===1){map[key]=matches[0][0];continue;}
     if(matches.length)continue;
     const bits=Array(PORTS[key]).fill(null);
@@ -76,6 +79,10 @@ function standardDesigns(files){
      bits[Number(m[2])]=name;
     }
     if(!ambiguous&&bits.some(Boolean))map[key]=bits;
+    else if(!ambiguous&&key==="buttons"){
+     const scalar=[...ports].filter(([name,p])=>[...names,"reset","rst"].includes(name.toLowerCase())&&p.direction==="input"&&p.width===1);
+     if(scalar.length===1)map[key]=[scalar[0][0],null,null,null];
+    }
    }
    // Require at least one conventional input and output; never guess nonstandard names.
    if(Object.keys(map).some(k=>INPUTS.has(k))&&Object.keys(map).some(k=>!INPUTS.has(k)))found.push({top:m[1],map,ports});
@@ -93,7 +100,7 @@ function chooseDesign(project,preferred,requireComplete=false){
 
 export async function setupLive({load,fail,stop,clearLive,getProject,setBoardEnabled=()=>{},setLoading=()=>{},showInputs=()=>{},setPlaybackBusy=()=>{}}){
  const $=id=>document.getElementById(id),panel=$("live-panel"),info=$("live-info");
- let local=false,project=null,top=null,mapping=null,signature=null,compiled=null,browserSelected=false;
+ let local=false,project=null,top=null,mapping=null,portInfo=null,signature=null,compiled=null,browserSelected=false;
  if(location.hostname==="127.0.0.1")try{const r=await fetch("/api/live",{cache:"no-store"});if(r.ok&&(await r.json()).available===true)local=true;}catch{}
  const storageKey="boardrun.live.config.v1";
  try{const saved=JSON.parse(localStorage.getItem(storageKey)||"null");if(saved&&typeof saved.top==="string"&&typeof saved.map==="string"){$("live-top").value=saved.top;$("live-map").value=saved.map;}}catch{}
@@ -144,14 +151,16 @@ export async function setupLive({load,fail,stop,clearLive,getProject,setBoardEna
   // Recover the two historical built-in presets when they no longer match an
   // unambiguous full-width conventional DUT. Do not overwrite custom mappings.
   if(!force&&(sameMapping(nextMap,STANDARD)&&nextTop==="nexys2_demo"||sameMapping(nextMap,LEGACY_COUNTER)&&nextTop==="counter")){
-   const candidate=chooseDesign(nextProject,nextTop,true);
+   const complete=chooseDesign(nextProject,nextTop,true),partial=chooseDesign(nextProject,nextTop);
+   const candidate=complete||(partial?.map.segments&&partial?.map.anodes?partial:null);
    if(candidate&&(candidate.top!==nextTop||!sameMapping(nextMap,candidate.map))){setConfig(candidate);nextTop=candidate.top;nextMap=candidate.map;}
   }
-  buildWrapper(nextTop,nextMap);
+  const nextPorts=standardDesigns(nextProject.files).find(c=>c.top===nextTop)?.ports||null;
+  buildWrapper(nextTop,nextMap,nextPorts);
   if(nextProject.files.some(f=>f.name.toLowerCase()==="boardrun_wrapper.v"))throw Error("Reserved filename boardrun_wrapper.v");
   const nextSignature=JSON.stringify([nextTop,nextMap,nextProject]);
   if(force||nextSignature!==signature){
-   invalidate(false,true);project=nextProject;top=nextTop;mapping=nextMap;signature=nextSignature;
+   invalidate(false,true);project=nextProject;top=nextTop;mapping=nextMap;portInfo=nextPorts;signature=nextSignature;
   }
  }
  function progress(){info.textContent="Simulating board…"+(pending.length?" "+pending.length+" queued input"+(pending.length===1?"":"s"):"")+" · outputs reflect completed steps";}
@@ -172,7 +181,7 @@ export async function setupLive({load,fail,stop,clearLive,getProject,setBoardEna
     const r=await fetch("/api/live",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({steps:next})});
     data=await r.json();if(!r.ok)throw Error(data.error||"Simulation failed");
    }else{
-    const result=await browserRun({files:[...project.files,{name:"boardrun_wrapper.v",content:buildWrapper(top,mapping)}],top:"boardrun_live_wrapper",generation:project.generation,wave:"wave.vcd",mapping:Object.fromEntries(Object.keys(PORTS).filter(k=>INPUTS.has(k)||k in mapping).map(k=>[k,"boardrun_live_wrapper."+k])),stimulus:encodeSteps(next),compiledProgram:compiled,returnProgram:!compiled});
+    const result=await browserRun({files:[...project.files,{name:"boardrun_wrapper.v",content:buildWrapper(top,mapping,portInfo)}],top:"boardrun_live_wrapper",generation:project.generation,wave:"wave.vcd",mapping:Object.fromEntries(Object.keys(PORTS).filter(k=>INPUTS.has(k)||k in mapping).map(k=>[k,"boardrun_live_wrapper."+k])),stimulus:encodeSteps(next),compiledProgram:compiled,returnProgram:!compiled});
     if(!result.ok||!result.trace||result.waveNotice)throw Error(result.compileLog+" "+result.runLog+" "+result.waveNotice);
     if(token!==epoch)return;
     reused=!!compiled;if(result.compiledProgram)compiled=result.compiledProgram;
@@ -223,5 +232,10 @@ export async function setupLive({load,fail,stop,clearLive,getProject,setBoardEna
  };
  $("board-setup").onclick=()=>{const details=$("dut-settings");details.open=!details.open;if(details.open){const summary=details.querySelector("summary");summary.scrollIntoView({block:"start",inline:"nearest"});summary.focus({preventScroll:true});}};
  panel.hidden=false;info.textContent=ready();update();
- return {toggle,syncTrace,refresh:update,invalidate,setEditorBusy,isBusy:()=>editorBusy||active(),leaveLive:()=>{pauseClock();if(!active()&&steps.length)invalidate(false);else update();}};
+ return {initializePreset:preset=>{
+  if(!preset||editorBusy||active()||$("live-top").value.trim()!==preset)return;
+  try{if(!sameMapping(JSON.parse($("live-map").value),STANDARD))return;}catch{return;}
+  // Start the actual starter RTL immediately, without synthesizing a fake zero.
+  enqueue(0,0,true);
+ },toggle,syncTrace,refresh:update,invalidate,setEditorBusy,isBusy:()=>editorBusy||active(),leaveLive:()=>{pauseClock();if(!active()&&steps.length)invalidate(false);else update();}};
 }

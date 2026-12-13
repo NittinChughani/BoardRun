@@ -63,6 +63,6 @@ class PlaybackTests(unittest.TestCase):
             self.assertEqual(final["switches"], "00000011")
             self.assertEqual(final["buttons"], "0001")
             self.assertEqual(final["leds"], "11111100")
-            self.assertEqual(final["segments"], "10110000")
+            self.assertEqual(final["segments"], "11000000")
             self.assertEqual(final["anodes"], "1110")
             self.assertEqual({f["signals"]["clock"] for f in frames}, {"0", "1"})

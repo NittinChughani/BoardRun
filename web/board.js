@@ -52,13 +52,13 @@ export function createBoard(host,onToggle){
  const displayStatus=text(126,111,"DISPLAY X / Z",6);displayStatus.id="board-display-status";displayStatus.setAttribute("fill","#dca950");
  function control(kind,i,x,y,w,h){const g=make("g",{id:"board-"+(kind==="switches"?"switch":"button")+"-"+i,role:"button",tabindex:0,"aria-label":"Board "+(kind==="switches"?"SW":"BTN")+i,"aria-pressed":"false","aria-disabled":"true",class:"board-input"},svg);
   const title=make("title",{},g);title.textContent=(kind==="switches"?"Switch ":"Pushbutton ")+i;
-  rect(x-3,y-3,w+6,h+6,"transparent",g,{class:"board-hit",rx:2});
+  rect(x-3,y-3,w+6,h+15,"transparent",g,{class:"board-hit",rx:2});
   bindBoardInput(g,kind,pressed=>onToggle(kind,i,pressed));return g;}
  for(let i=0;i<8;i++){const x=392-i*28;
   lights[i]=rect(x-7,240,14,10,"#35483c",svg,{id:"board-led-"+i,rx:.5});text(x,236,"LD"+i,5);
-  const g=control("switches",i,x-10,265,20,33);rect(x-10,265,20,33,"#2b3734",g,{rx:1});rect(x-6,269,12,24,"#46524d",g,{rx:1});const lever=rect(x-4,271,8,12,"#e1e8de",g,{rx:1,class:"board-lever"});text(x,307,"SW"+i,6);switches[i]={g,lever};
+  const g=control("switches",i,x-10,265,20,33);rect(x-10,265,20,33,"#2b3734",g,{rx:1});rect(x-6,269,12,24,"#46524d",g,{rx:1});const lever=rect(x-4,271,8,12,"#e1e8de",g,{rx:1,class:"board-lever"});text(x,307,"SW"+i,6,g);switches[i]={g,lever};
  }
- for(let i=0;i<4;i++){const x=54+i*31,g=control("buttons",i,x-11,267,22,22);rect(x-11,267,22,22,"#56615c",g,{rx:1});const cap=circle(x,278,7.5,"#293330",g,{stroke:"#252d2a","stroke-width":1});text(x,300,"BTN"+i,6);buttons[i]={g,cap};}
+ for(let i=0;i<4;i++){const x=54+i*31,g=control("buttons",i,x-11,267,22,22);rect(x-11,267,22,22,"#56615c",g,{rx:1});const cap=circle(x,278,7.5,"#293330",g,{stroke:"#252d2a","stroke-width":1});text(x,300,"BTN"+i,6,g);buttons[i]={g,cap};}
  const clock=rect(330,206,8,8,"#35483c",svg,{id:"board-clock",rx:.7});
  const colors={"0":"#35483c","1":"#c7fa79",x:"#dca950",z:"#82b4ed"};
  function fill(el,value,on=colors["1"],off=colors["0"]){el.setAttribute("fill",value==="1"?on:value==="0"?off:colors[value]);el.dataset.state=value;}

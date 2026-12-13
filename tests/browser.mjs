@@ -66,6 +66,32 @@ try{
   await page.waitForFunction(()=>document.querySelector("#wave-loading").dataset.loading==="false");
   assert.equal(await page.locator("#board-boot,#code-boot,.boot-file,.boot-tab").count(),0);
   assert.equal(await page.locator("#wave-loading .skeleton-wave").isHidden(),true);
+  // A fresh starter must drive a real zero before any interaction.
+  await page.waitForFunction(()=>document.querySelector("#live-info").textContent.startsWith("Browser RTL")&&document.querySelector("#signal-segments").textContent==="11000000",{},{timeout:45000});
+  assert.equal(await page.locator("#board-segment-0-0").getAttribute("data-state"),"1");
+  assert.equal(await page.locator("#board-segment-0-6").getAttribute("data-state"),"0");
+  assert.equal(await page.locator("#board-display-status").getAttribute("visibility"),"hidden");
+  // Use real pointer input (including labels), not the debug latch.
+  await page.locator("#board-switch-0 text").click();
+  await page.locator("#board-switch-1 text").click();
+  await page.locator("#board-switch-4 text").click();
+  await page.waitForFunction(()=>document.querySelector("#live-info").textContent.startsWith("Browser RTL")&&document.querySelector("#signal-switches").textContent==="00010011",{},{timeout:45000});
+  assert.equal(await page.locator("#signal-segments").textContent(),"10110000");
+  assert.equal(await page.locator("#board-segment-0-6").getAttribute("data-state"),"1");
+  const btnLabel=page.locator("#board-button-0 text");
+  await btnLabel.scrollIntoViewIfNeeded();
+  const pt=await btnLabel.boundingBox();await page.mouse.move(pt.x+pt.width/2,pt.y+pt.height/2);
+  await page.mouse.down();
+  try{
+    await page.waitForFunction(()=>document.querySelector("#live-info").textContent.startsWith("Browser RTL")&&document.querySelector("#signal-buttons").textContent==="0001",{},{timeout:45000});
+    assert.equal(await page.locator("#signal-segments").textContent(),"11111001");
+    assert.equal(await page.locator("#board-segment-0-0").getAttribute("data-state"),"0");
+    assert.equal(await page.locator("#board-segment-0-1").getAttribute("data-state"),"1");
+  }finally{await page.mouse.up();}
+  await page.waitForFunction(()=>document.querySelector("#live-info").textContent.startsWith("Browser RTL")&&document.querySelector("#signal-buttons").textContent==="0000",{},{timeout:45000});
+  assert.equal(await page.locator("#signal-segments").textContent(),"10110000");
+  await page.locator("#live-reset").click();
+  await page.waitForFunction(()=>document.querySelector("#live-info").textContent.startsWith("Browser RTL")&&document.querySelector("#signal-leds").textContent==="00000000",{},{timeout:45000});
   assert.equal(await page.locator("#editor-name").isVisible(),false);
   assert.equal(await page.locator("#manual-inputs").evaluate(e=>e.open),false);
   assert.equal(await page.locator("#live-switches").isVisible(),false);
@@ -142,7 +168,7 @@ try{
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   await page.setViewportSize({width:1280,height:800});
   assert.equal(await page.locator("#update-card").isHidden(),true);
-  await page.route("**/release.json*",route=>route.fulfill({json:{version:"0.8.4",summary:"Test update"}}));
+  await page.route("**/release.json*",route=>route.fulfill({json:{version:"0.8.5",summary:"Test update"}}));
   await page.evaluate(()=>window.dispatchEvent(new Event("focus")));
   await page.locator("#update-card").waitFor({state:"visible"});
   assert.equal(await page.locator("#update-title").textContent(),"BoardRun update available");
@@ -150,26 +176,26 @@ try{
   const toast=await page.locator("#update-card").boundingBox();assert.ok(toast.width<=360&&Math.abs(toast.x+toast.width-1260)<2&&Math.abs(toast.y+toast.height-780)<2);
   // Click the real refresh action. The mock server still serves this build,
   // so the requested version is pending rather than falsely marked installed.
-  await Promise.all([page.waitForURL(/release=0\.8\.4.*refresh=/),page.locator("#update-action").click()]);
+  await Promise.all([page.waitForURL(/release=0\.8\.5.*refresh=/),page.locator("#update-action").click()]);
   await page.locator("#board-svg").waitFor();
   await page.locator("#update-retry").waitFor({state:"visible"});
-  assert.equal(await page.locator("#workspace-version").textContent(),"v0.8.3");
+  assert.equal(await page.locator("#workspace-version").textContent(),"v0.8.4");
   await page.evaluate(()=>window.dispatchEvent(new Event("focus")));
   assert.equal(await page.locator("#update-card").isHidden(),true);
   await page.reload();
   await page.locator("#update-retry").waitFor({state:"visible"});
   assert.equal(await page.locator("#update-card").isHidden(),true);
   await page.unroute("**/release.json*");
-  await page.route("**/release.json*",route=>route.fulfill({json:{version:"0.8.5",summary:"Next release"}}));
+  await page.route("**/release.json*",route=>route.fulfill({json:{version:"0.8.6",summary:"Next release"}}));
   await page.evaluate(()=>window.dispatchEvent(new Event("focus")));
   await page.locator("#update-card").waitFor({state:"visible"});
   await page.locator("#update-dismiss").click();
   assert.equal(await page.locator("#update-card").isHidden(),true);
   await page.unroute("**/release.json*");
-  assert.ok(await page.evaluate(()=>[...document.scripts].filter(s=>s.type==="module").every(s=>s.src.includes("?v=0.8.3"))));
-  assert.ok(await page.evaluate(()=>performance.getEntriesByType("resource").some(e=>e.name.includes("/release.js?v=0.8.3"))));
-  await page.evaluate(()=>sessionStorage.setItem("boardrun.update.v2",JSON.stringify({pending:"0.8.3",dismissed:null})));
-  await page.goto("http://127.0.0.1:8765/web/?release=0.8.3");
+  assert.ok(await page.evaluate(()=>[...document.scripts].filter(s=>s.type==="module").every(s=>s.src.includes("?v=0.8.4"))));
+  assert.ok(await page.evaluate(()=>performance.getEntriesByType("resource").some(e=>e.name.includes("/release.js?v=0.8.4"))));
+  await page.evaluate(()=>sessionStorage.setItem("boardrun.update.v2",JSON.stringify({pending:"0.8.4",dismissed:null})));
+  await page.goto("http://127.0.0.1:8765/web/?release=0.8.4");
   await page.locator("#board-svg").waitFor();
   assert.equal(await page.locator("#update-retry").isHidden(),true);
   assert.equal(await page.locator("#update-card").isHidden(),true);
@@ -281,7 +307,7 @@ try{
   await page.waitForFunction(()=>document.querySelector("#status").textContent.startsWith("Trace loaded"));
   await page.locator("#scrub").evaluate(el=>{el.value=el.max;el.dispatchEvent(new Event("input"));});
   assert.equal(await page.locator("#signal-leds").textContent(),"11111100");
-  assert.equal(await page.locator("#signal-segments").textContent(),"10110000");
+  assert.equal(await page.locator("#signal-segments").textContent(),"11000000");
   await page.locator("#wave-signal").selectOption("leds");
   assert.match(await page.locator("#wave-value").textContent(),/11111100/);
   await page.locator("#prev").click();
@@ -568,6 +594,20 @@ try{
   assert.equal(await page.locator("#board-svg").getAttribute("data-display-mode"),"instant");
   assert.equal(await page.locator("#board-segment-3-5").getAttribute("data-state"),"0");
   await page.locator("#display-scan").check();
+  // A real seven-bit decoder with separate BTN0 is a common lab interface.
+  await page.locator("#editor-code").fill("module short_display(input [7:0] sw,input btn0,output [6:0] seg,output [3:0] an); assign seg=btn0?7'h79:7'h30; assign an=4'b1110; endmodule");
+  await page.locator("#live-top").fill("short_display");
+  await page.locator("#board-connect").click();
+  await page.waitForFunction(()=>document.querySelector("#live-info").textContent.startsWith("Browser RTL")&&document.querySelector("#signal-segments").textContent==="10110000",{},{timeout:45000});
+  assert.equal(await page.locator("#board-segment-0-7").getAttribute("data-state"),"0");
+  assert.equal(await page.locator("#board-segment-0-6").getAttribute("data-state"),"1");
+  await page.locator("#board-button-0").focus();
+  await page.keyboard.down("Space");
+  try{
+    await page.waitForFunction(()=>document.querySelector("#live-info").textContent.startsWith("Browser RTL")&&document.querySelector("#signal-segments").textContent==="11111001",{},{timeout:45000});
+    assert.equal(await page.locator("#board-segment-0-7").getAttribute("data-state"),"0");
+  }finally{await page.keyboard.up("Space");}
+  await page.waitForFunction(()=>document.querySelector("#live-info").textContent.startsWith("Browser RTL")&&document.querySelector("#signal-segments").textContent==="10110000",{},{timeout:45000});
   await page.setViewportSize({width:320,height:640});
   await page.locator("#mobile-board").click();
   // The reduced-motion preference disables decorative motion without disabling controls.
