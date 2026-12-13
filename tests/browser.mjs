@@ -145,6 +145,7 @@ try{
   assert.equal(await page.locator("#live-switches button").first().getAttribute("aria-pressed"),"true");
   await page.locator("#live-reset").click();
   await page.waitForFunction(()=>document.querySelector("#signal-leds").textContent==="00000000",{},{timeout:45000});
+  assert.equal(await page.locator("#signal-segments").textContent(),"11000000");
   await page.locator("#board-switch-0").click();
   await page.waitForFunction(()=>document.querySelector("#signal-leds").textContent==="00000001",{},{timeout:45000});
   assert.equal(await page.locator("#board-led-0").getAttribute("data-state"),"1");
@@ -252,7 +253,7 @@ try{
   await page.locator("#board-switch-0").click();
   await page.waitForFunction(()=>document.querySelector("#signal-leds").textContent==="00000010",{},{timeout:45000});
   assert.equal(await page.locator("#board-switch-0").getAttribute("aria-pressed"),"true");
-  await page.getByText("Board mapping and VCD settings",{exact:true}).click();
+  await page.getByText("Project settings",{exact:true}).click();
   await page.locator("#editor-wave").fill("missing.vcd");
   await page.locator("#editor-run").click();
   await page.waitForFunction(()=>!document.querySelector("#editor-run").disabled,{},{timeout:45000});
