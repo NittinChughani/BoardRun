@@ -1,1 +1,1 @@
-export const RELEASE={"version":"0.7.6","summary":"VS Code-inspired file explorer, functional context menus, inline rename and refined project settings."};
+export const RELEASE={"version":"0.7.7","summary":"Purposeful workspace motion, responsive simulation feedback and reduced-motion support."};

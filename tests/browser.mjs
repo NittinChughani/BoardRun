@@ -51,6 +51,7 @@ try{
   // Settings must be genuinely operable, not merely present in the DOM.
   await page.locator("#editor-setup").click();
   assert.equal(await page.locator("#mapping-settings").evaluate(e=>e.open),true);
+  assert.equal(await page.locator("#mapping-settings .settings-description").evaluate(e=>getComputedStyle(e).animationName),"br-reveal");
   await page.locator("#editor-wave").click();
   await page.locator("#editor-map").click();
   assert.equal(await page.locator("#editor-map").evaluate(e=>document.activeElement===e),true);
@@ -83,7 +84,7 @@ try{
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   await page.setViewportSize({width:1280,height:800});
   assert.equal(await page.locator("#update-card").isHidden(),true);
-  await page.route("**/release.json*",route=>route.fulfill({json:{version:"0.7.7",summary:"Test update"}}));
+  await page.route("**/release.json*",route=>route.fulfill({json:{version:"0.7.8",summary:"Test update"}}));
   await page.evaluate(()=>window.dispatchEvent(new Event("focus")));
   await page.locator("#update-card").waitFor({state:"visible"});
   assert.equal(await page.locator("#update-title").textContent(),"BoardRun update available");
@@ -91,26 +92,26 @@ try{
   const toast=await page.locator("#update-card").boundingBox();assert.ok(toast.width<=360&&Math.abs(toast.x+toast.width-1260)<2&&Math.abs(toast.y+toast.height-780)<2);
   // Click the real refresh action. The mock server still serves this build,
   // so the requested version is pending rather than falsely marked installed.
-  await Promise.all([page.waitForURL(/release=0\.7\.7.*refresh=/),page.locator("#update-action").click()]);
+  await Promise.all([page.waitForURL(/release=0\.7\.8.*refresh=/),page.locator("#update-action").click()]);
   await page.locator("#board-svg").waitFor();
   await page.locator("#update-retry").waitFor({state:"visible"});
-  assert.equal(await page.locator("#workspace-version").textContent(),"v0.7.6");
+  assert.equal(await page.locator("#workspace-version").textContent(),"v0.7.7");
   await page.evaluate(()=>window.dispatchEvent(new Event("focus")));
   assert.equal(await page.locator("#update-card").isHidden(),true);
   await page.reload();
   await page.locator("#update-retry").waitFor({state:"visible"});
   assert.equal(await page.locator("#update-card").isHidden(),true);
   await page.unroute("**/release.json*");
-  await page.route("**/release.json*",route=>route.fulfill({json:{version:"0.7.8",summary:"Next release"}}));
+  await page.route("**/release.json*",route=>route.fulfill({json:{version:"0.7.9",summary:"Next release"}}));
   await page.evaluate(()=>window.dispatchEvent(new Event("focus")));
   await page.locator("#update-card").waitFor({state:"visible"});
   await page.locator("#update-dismiss").click();
   assert.equal(await page.locator("#update-card").isHidden(),true);
   await page.unroute("**/release.json*");
-  assert.ok(await page.evaluate(()=>[...document.scripts].filter(s=>s.type==="module").every(s=>s.src.includes("?v=0.7.6"))));
-  assert.ok(await page.evaluate(()=>performance.getEntriesByType("resource").some(e=>e.name.includes("/release.js?v=0.7.6"))));
-  await page.evaluate(()=>sessionStorage.setItem("boardrun.update.v2",JSON.stringify({pending:"0.7.6",dismissed:null})));
-  await page.goto("http://127.0.0.1:8765/web/?release=0.7.6");
+  assert.ok(await page.evaluate(()=>[...document.scripts].filter(s=>s.type==="module").every(s=>s.src.includes("?v=0.7.7"))));
+  assert.ok(await page.evaluate(()=>performance.getEntriesByType("resource").some(e=>e.name.includes("/release.js?v=0.7.7"))));
+  await page.evaluate(()=>sessionStorage.setItem("boardrun.update.v2",JSON.stringify({pending:"0.7.7",dismissed:null})));
+  await page.goto("http://127.0.0.1:8765/web/?release=0.7.7");
   await page.locator("#board-svg").waitFor();
   assert.equal(await page.locator("#update-retry").isHidden(),true);
   assert.equal(await page.locator("#update-card").isHidden(),true);
@@ -152,6 +153,7 @@ try{
   await page.locator("#project-collapse").click();
   await page.getByRole("button",{name:"nexys2_tb.v",exact:true}).click({button:"right"});
   assert.equal(await page.locator("#file-context-menu").isVisible(),true);
+  assert.equal(await page.locator("#file-context-menu").evaluate(e=>getComputedStyle(e).animationName),"br-menu-reveal");
   await page.getByRole("menuitem",{name:"Duplicate file",exact:true}).click();
   await page.getByRole("button",{name:"nexys2_tb_copy.v",exact:true}).click({button:"right"});
   await page.getByRole("menuitem",{name:/Rename/}).click();
@@ -367,6 +369,16 @@ try{
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   await page.locator("#board-switch-0").scrollIntoViewIfNeeded();
   assert.equal(await page.locator("#board-switch-0").isVisible(),true);
+  // The reduced-motion preference disables decorative motion without disabling controls.
+  await page.emulateMedia({reducedMotion:"reduce"});
+  await page.locator("#mobile-code").click();
+  await page.locator("#explorer-more").click();
+  assert.equal(await page.locator("#file-context-menu").evaluate(e=>getComputedStyle(e).animationName),"none");
+  assert.equal(await page.locator("#file-context-menu").isVisible(),true);
+  await page.keyboard.press("Escape");
+  await page.locator("#mobile-board").click();
+  assert.equal(await page.locator("#board-svg").isVisible(),true);
+  assert.equal(await page.locator("#board-svg").evaluate(e=>getComputedStyle(e).transitionDuration),"0s");
   assert.deepEqual(errors,[]);
   console.log("Browser playback, fixed board, controls, input validation and mobile layout passed");
 }finally{await browser?.close();server.kill();}
