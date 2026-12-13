@@ -1,0 +1,14 @@
+name: Simulation compatibility
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y iverilog
+      - run: python3 -m unittest discover -s tests -v
+      - run: docker build -t boardrun-local .
+      - run: docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --pids-limit 64 --memory 256m --cpus 1 --tmpfs /tmp:rw,nosuid,nodev,size=64m boardrun-local --top tb --output /tmp/demo /app/examples/design.v /app/examples/tb.v
