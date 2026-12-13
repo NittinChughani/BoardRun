@@ -22,6 +22,9 @@ try{
   await page.waitForFunction(()=>document.querySelector("#signal-leds").textContent==="11111110");
   await page.locator("#live-reset").click();
   await page.waitForFunction(()=>document.querySelector("#signal-leds").textContent==="00000000");
+  await page.evaluate(()=>{for(const id of ["board-switch-0","board-switch-1","board-switch-2","board-switch-0"]){document.getElementById(id).dispatchEvent(new MouseEvent("click",{bubbles:true}));}});
+  await page.waitForFunction(()=>document.querySelector("#live-info").textContent.startsWith("Local RTL")&&document.querySelector("#signal-leds").textContent==="00000110");
+  assert.equal(await page.locator("#board-switch-2").getAttribute("aria-pressed"),"true");
   await page.locator("#editor-run").waitFor();
   await page.waitForFunction(()=>!document.querySelector("#editor-run").disabled);
   await page.locator("#editor-run").click();
