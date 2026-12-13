@@ -105,3 +105,7 @@ The workspace uses neutral charcoal panels and a cool blue-gray HDL editor with 
 ### IDE-style file explorer
 
 The Explorer shows the current flat HDL project in a collapsible file tree. Right-click a file or its editor tab to open, rename, duplicate, copy its filename, download or delete it. Use F2 to rename, Delete to remove (confirmation required), or Shift+F10 to open the menu. The Explorer ellipsis exposes the same actions on touch screens. Right-click the project background for new/import/settings actions. Duplicate files may contain duplicate HDL module names; rename the module before compiling. BoardRun still stores a flat project rather than a filesystem with folders. Settings retain their existing functionality with compact IDE-style controls.
+
+### Motion and feedback
+
+BoardRun uses short, interruptible motion to indicate state changes: arrow shift and fast-forward on simulation actions, confirmation pulses on input and compiler feedback, reveal transitions for settings, menus and update cards, and subtle stage emphasis on completed or failed compilation. Workspace transitions replay when panels reappear. The waveform and all real HDL outputs update immediately; no animation modifies simulated time, signal values or hit targets. CSS and the Web Animations API are sufficient, with no additional dependency. The operating system's reduced-motion preference disables decorative motion.
