@@ -13,7 +13,17 @@ class LiveTests(unittest.TestCase):
                           [{"switches": 3, "buttons": 1, "cycles": 1}])
         signals = trace["frames"][-1]["signals"]
         self.assertEqual(signals["leds"], "11111100")
-        self.assertEqual(signals["segments"], "10110000")
+        self.assertEqual(signals["segments"], "11000000")
+
+    def test_demo_btn0_selects_digit_without_clock(self):
+        trace = run_steps([ROOT / "examples/nexys2_demo.v"], "nexys2_demo", DEFAULT_PORTS,
+                          [{"switches": 0x13, "buttons": 0, "cycles": 0},
+                           {"switches": 0x13, "buttons": 1, "cycles": 0},
+                           {"switches": 0x13, "buttons": 0, "cycles": 0}])
+        states = [f["signals"] for f in trace["frames"]]
+        self.assertTrue(any(s["buttons"] == "0001" and s["segments"] == "11111001" for s in states))
+        self.assertEqual(states[-1]["segments"], "10110000")
+        self.assertEqual(states[-1]["anodes"], "1110")
 
     def test_sequential_state(self):
         with tempfile.TemporaryDirectory() as temp:

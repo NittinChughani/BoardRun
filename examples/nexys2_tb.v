@@ -15,7 +15,7 @@ module nexys2_tb;
     #20 btn = 1;
     #20 sw = 8'h03;
     #20;
-    if (led !== 8'hfc || seg !== 8'hb0 || an !== 4'he)
+    if (led !== 8'hfc || seg !== 8'hc0 || an !== 4'he)
       $fatal(1, "Board output mismatch");
     $finish;
   end

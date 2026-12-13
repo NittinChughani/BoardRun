@@ -21,8 +21,10 @@ try{
   await page.locator("#board-button-0").focus();
   await page.keyboard.down("Space");
   await page.waitForFunction(()=>document.querySelector("#signal-leds").textContent==="11111110");
+  assert.equal(await page.locator("#signal-segments").textContent(),"11000000");
   await page.keyboard.up("Space");
   await page.waitForFunction(()=>document.querySelector("#signal-leds").textContent==="00000001");
+  assert.equal(await page.locator("#signal-segments").textContent(),"11111001");
   await page.locator("#live-reset").click();
   await page.waitForFunction(()=>document.querySelector("#signal-leds").textContent==="00000000");
   await page.evaluate(()=>{for(const id of ["board-switch-0","board-switch-1","board-switch-2","board-switch-0"]){document.getElementById(id).dispatchEvent(new MouseEvent("click",{bubbles:true}));}});

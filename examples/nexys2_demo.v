@@ -3,7 +3,8 @@ module nexys2_demo(input [7:0] sw, input [3:0] btn, input clk,
                    output [7:0] led, output [7:0] seg, output [3:0] an);
   assign led = btn[0] ? ~sw : sw;
   assign an = 4'b1110;
-  assign seg = decode_hex(sw[3:0]);
+  // BTN0 selects the high nibble while held; releasing shows the low nibble.
+  assign seg = decode_hex(btn[0] ? sw[7:4] : sw[3:0]);
   function [7:0] decode_hex;
     input [3:0] digit;
     begin
