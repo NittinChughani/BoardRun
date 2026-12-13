@@ -10,7 +10,7 @@ export function setupWaveform(onSeek){
     const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h||!ctx)return;
     const dpr=Math.min(devicePixelRatio,2);canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);ctx.scale(dpr,dpr);
     ctx.fillStyle="#101612";ctx.fillRect(0,0,w,h);ctx.font="12px monospace";ctx.fillStyle="#a3aca0";
-    if(!trace){ctx.fillText("Load a trace to inspect its signals.",16,28);return;}
+    if(!trace){$("wave-value").textContent="No trace loaded";ctx.fillText("Load a trace to inspect its signals.",16,28);return;}
     const start=28,end=Math.max(29,w-20),den=BigInt(trace.endTick)||1n;
     const x=t=>start+Number((BigInt(t)*1000000n)/den)/1000000*(end-start);
     const [key,b]=selector.value.split(":"),signal=key==="internal"?internal[Number(b)]:null,isBit=signal?signal.width===1:b!==undefined||PORTS[key]===1;
