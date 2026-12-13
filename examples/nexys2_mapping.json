@@ -1,0 +1,8 @@
+{
+  "switches": "nexys2_tb.sw",
+  "buttons": "nexys2_tb.btn",
+  "clock": "nexys2_tb.clk",
+  "leds": "nexys2_tb.led",
+  "segments": "nexys2_tb.seg",
+  "anodes": "nexys2_tb.an"
+}
