@@ -206,7 +206,7 @@ try{
   await page.reload();
   await page.getByText("Browser board design",{exact:true}).click();
   assert.equal(await page.locator("#live-top").inputValue(),"counter");
-  assert.match(await page.locator("#live-map").inputValue(),/"segments":"seg"/);
+  assert.equal(JSON.parse(await page.locator("#live-map").inputValue()).segments,"seg");
   await page.locator("#mode-lab").click();
   await page.reload();
   assert.equal(await page.locator("body").getAttribute("data-layout"),"lab");
