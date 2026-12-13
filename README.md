@@ -48,13 +48,13 @@ Install Python, Icarus Verilog and Node.js dependencies as above, then run:
 python -m boardrun.local_server
 ```
 
-Open http://127.0.0.1:8000/web/. The default demo supports changing switches, held button levels, stepping the 50 MHz virtual clock, and resetting the session. Switch and button changes settle for 20 ns without a clock edge. Step clock issues one 50 MHz virtual clock cycle. For your own trusted RTL:
+Open http://127.0.0.1:8000/web/. The default demo supports changing switches, momentary button presses, stepping the 50 MHz virtual clock, and resetting the session. Switch and button changes settle for 20 ns without a clock edge. Step clock issues one 50 MHz virtual clock cycle. For your own trusted RTL:
 
 ```sh
 python -m boardrun.local_server my_design.v --top my_top --mapping my_ports.json
 ```
 
-The mapping JSON uses board keys switches, buttons, clock, leds, segments, anodes and values that are simple DUT port names. Unmapped outputs remain unknown. Map matching widths and directions yourself; the generated wrapper is not a synthesis or pin-direction validator. Input history is replayed from time zero on each request, preserving deterministic sequential state but not arbitrary external side effects or continuously running real-time simulation. Each session is bounded to 128 steps. Reset starts a fresh history. Only run trusted local HDL; never expose the loopback service to the public internet. The GUI button controls are held levels rather than momentary hardware gestures.
+The mapping JSON uses board keys switches, buttons, clock, leds, segments, anodes and values that are simple DUT port names. Unmapped outputs remain unknown. Map matching widths and directions yourself; the generated wrapper is not a synthesis or pin-direction validator. Input history is replayed from time zero on each request, preserving deterministic sequential state but not arbitrary external side effects or continuously running real-time simulation. Each session is bounded to 128 steps. Reset starts a fresh history. Only run trusted local HDL; never expose the loopback service to the public internet. Pushbuttons are momentary by default; an explicit debug latch is available in Accessible input controls.
 
 ## HDL workspace and waveforms
 
@@ -98,7 +98,7 @@ The workspace uses natural page scrolling and generous panel spacing instead of 
 
 ### Switch-driven hexadecimal display
 
-Select **Switch display** in the project explorer and confirm replacing the current workspace (download existing HDL first). It loads `examples/switch_display.v` and its exhaustive testbench, configures the mappings, and connects the browser board. The eight LEDs mirror SW7–SW0 directly. With BTN0 OFF, the rightmost seven-segment digit displays SW3–SW0 in hexadecimal; BTN0 ON selects SW7–SW4. No clock steps are needed for this combinational circuit. The original counter example remains separate and retains its clocked behavior. The testbench checks all 256 switch combinations with both nibble selections.
+Select **Switch display** in the project explorer and confirm replacing the current workspace (download existing HDL first). It loads `examples/switch_display.v` and its exhaustive testbench, configures the mappings, and connects the browser board. The eight LEDs mirror SW7–SW0 directly. With BTN0 OFF, the rightmost seven-segment digit displays SW3–SW0 in hexadecimal; holding BTN0 selects SW7–SW4. No clock steps are needed for this combinational circuit. The original counter example remains separate and retains its clocked behavior. The testbench checks all 256 switch combinations with both nibble selections.
 
 The workspace uses neutral charcoal panels and a cool blue-gray HDL editor with VS Code-inspired syntax highlighting. Green is reserved for primary actions, active inputs and meaningful signal/status accents; the board illustration retains its hardware colors.
 
@@ -119,3 +119,7 @@ Browser live mapping supports whole-port bus names and bit-0-first arrays of sca
 ### Independent inputs and clock
 
 Switches/buttons update the actual DUT inputs without generating a clock edge. Step clock issues exactly one rising and falling edge; an asynchronous reset still reacts immediately. Reset session clears history and switch/button levels, not arbitrary DUT registers. The status identifies the browser DUT and counts input events separately from clock pulses. Existing saved custom HDL is preserved; load Switch display explicitly for a combinational switch-to-hex example. For a 4-bit up/down counter, use `examples/up_down_counter.v`, `examples/up_down_counter_tb.v`, and `examples/up_down_counter_mapping.json`. SW0 OFF counts up, ON counts down; BTN0 is active-high asynchronous reset. Testbench top `up_down_counter_tb`, live DUT `up_down_counter`, conventional board port mapping. A direction change must not increment or decrement the counter until Step clock is pressed.
+
+### Nexys2 hardware behavior
+
+Based on Digilent Nexys2 reference manual, January 2012, pp. 4–6: https://digilent.com/reference/_media/reference/programmable-logic/nexys-2/nexys2_rm.pdf . Eight maintained switches, four active-high momentary buttons, eight active-high LEDs, four common-anode digits and shared active-low cathodes. The 50 MHz oscillator has a 20 ns period. BoardRun starts with a paused clock for deterministic teaching; Step clock issues one real simulated cycle, while Run clock repeats one cycle per completed batch at a slowed wall-clock rate. It is not a continuous 50 MHz wall-clock simulation. The event replay cap still applies. Button press/release events are queued in order, and the optional latch is explicitly for debugging only. A scan preview uses recent repeated one-hot anode/cathode states within a 16 ms simulated-time window; disable it for instantaneous pin rendering. It is not optical duty-cycle or electrical timing simulation. The raw monitor/waveforms are never replaced by the scan preview. Unknown outputs remain unknown. Memory, USB configuration, VGA, PS/2, expansion connectors, DCMs, physical timing and Spartan-3E bitstreams are outside the current model.
