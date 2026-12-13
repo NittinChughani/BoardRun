@@ -1,5 +1,7 @@
 import * as THREE from "three";
 import {OrbitControls} from "three/addons/controls/OrbitControls.js";
+import {setupEditor} from "./editor.js";
+import {setupWaveform} from "./waveform.js";
 import {setupLive} from "./live.js";
 import {PORTS,unknown,validateTrace,bit,digitState} from "./trace.js";
 const $=id=>document.getElementById(id);
@@ -42,7 +44,8 @@ function createBoard(){
 }
 try{board=createBoard();board.apply(unknown());}catch(e){host.textContent="3D rendering unavailable. The signal monitor can still be used.";console.warn(e);}
 function stop(){if(timer!==null){clearInterval(timer);timer=null;}$("play").textContent="Play";}
-function render(){if(!trace)return;const f=trace.frames[index];for(const k of Object.keys(PORTS))$("signal-"+k).textContent=f.signals[k];board?.apply(f.signals);$("scrub").value=index;$("time").textContent=f.tick+" ticks · "+trace.timescale+"/tick";$("frame").textContent="Frame "+(index+1)+" / "+trace.frames.length+" · end "+trace.endTick+" ticks";$("prev").disabled=index===0;$("next").disabled=index===trace.frames.length-1;}
+const wave=setupWaveform(i=>{stop();index=i;render();});
+function render(){if(!trace)return;wave.update(trace,index);const f=trace.frames[index];for(const k of Object.keys(PORTS))$("signal-"+k).textContent=f.signals[k];board?.apply(f.signals);$("scrub").value=index;$("time").textContent=f.tick+" ticks · "+trace.timescale+"/tick";$("frame").textContent="Frame "+(index+1)+" / "+trace.frames.length+" · end "+trace.endTick+" ticks";$("prev").disabled=index===0;$("next").disabled=index===trace.frames.length-1;}
 function load(data,atEnd=false){const validated=validateTrace(data);stop();trace=validated;index=atEnd?trace.frames.length-1:0;$("scrub").max=trace.frames.length-1;$("scrub").disabled=false;$("play").disabled=false;status.textContent="Trace loaded · "+trace.frames.length+" changed states";render();}
 let request=0;const fail=e=>{status.textContent=e.message;};
 $("demo").onclick=async()=>{const n=++request;try{const response=await fetch("../build/board/playback.json");if(!response.ok)throw Error("Generate the demo trace using the README instructions.");const data=await response.json();if(n===request)load(data);}catch(e){if(n===request)fail(e);}};
@@ -53,3 +56,5 @@ $("next").onclick=()=>{stop();index=Math.min(trace.frames.length-1,index+1);rend
 $("play").onclick=()=>{if(timer!==null){stop();return;}if(index===trace.frames.length-1){index=0;render();}$("play").textContent="Pause";timer=setInterval(()=>{if(index>=trace.frames.length-1){stop();return;}index++;render();},250);};
 
 setupLive({load,fail,stop});
+
+setupEditor({load});

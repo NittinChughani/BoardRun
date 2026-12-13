@@ -8,11 +8,12 @@ import subprocess
 from urllib.parse import urlsplit
 from boardrun.live import DEFAULT_PORTS, make_testbench, run_steps
 from boardrun.simulate import GENERATIONS
+from boardrun.workspace import run_project
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def handler_for(sources, top, mapping, generation, port):
+def handler_for(sources, top, mapping, generation, port, enable_editor=False):
     origin = f"http://127.0.0.1:{port}"
     host = f"127.0.0.1:{port}"
 
@@ -37,7 +38,7 @@ def handler_for(sources, top, mapping, generation, port):
                 return self.send_error(403)
             path = urlsplit(self.path).path
             if path == "/api/live":
-                return self.reply(200, {"available": True, "top": top})
+                return self.reply(200, {"available": True, "top": top, "editor": enable_editor})
             if path == "/":
                 self.send_response(302)
                 self.send_header("Location", "/web/")
@@ -47,7 +48,7 @@ def handler_for(sources, top, mapping, generation, port):
             if "%" in path or "\\" in path or ".." in path.split("/"):
                 return self.send_error(404)
             if path not in ("/web/", "/web/index.html", "/web/style.css",
-                            "/web/viewer.js", "/web/trace.js", "/web/live.js",
+                            "/web/viewer.js", "/web/trace.js", "/web/live.js", "/web/editor.js", "/web/waveform.js",
                             "/build/board/playback.json") and not (
                 path.startswith("/node_modules/three/build/") and path.endswith(".js")
                 or path == "/node_modules/three/examples/jsm/controls/OrbitControls.js"
@@ -64,15 +65,17 @@ def handler_for(sources, top, mapping, generation, port):
         def do_POST(self):
             if not self.allowed() or self.headers.get("Origin") != origin:
                 return self.reply(403, {"error": "Local origin required"})
-            if self.path != "/api/live":
+            if self.path not in ("/api/live", "/api/workspace") or (self.path == "/api/workspace" and not enable_editor):
                 return self.reply(404, {"error": "Not found"})
             if self.headers.get("Content-Type") != "application/json":
                 return self.reply(415, {"error": "JSON required"})
             try:
                 size = int(self.headers.get("Content-Length", "0"))
-                if not 0 < size <= 32768:
+                if not 0 < size <= (1048576 if self.path == "/api/workspace" else 32768):
                     return self.reply(413, {"error": "Invalid request size"})
                 data = json.loads(self.rfile.read(size))
+                if self.path == "/api/workspace":
+                    return self.reply(200, run_project(data))
                 if not isinstance(data, dict) or set(data) != {"steps"}:
                     raise ValueError("Expected steps")
                 result = run_steps(sources, top, mapping, data["steps"], generation)
@@ -91,6 +94,7 @@ def main():
     parser.add_argument("--top", default="nexys2_demo")
     parser.add_argument("--mapping", type=Path)
     parser.add_argument("--generation", choices=GENERATIONS, default="2012")
+    parser.add_argument("--enable-editor", action="store_true", help="Allow running explicitly trusted HDL from the local browser")
     parser.add_argument("--port", type=int, default=8000)
     args = parser.parse_args()
     sources = [p.resolve(strict=True) for p in args.sources] or [ROOT / "examples/nexys2_demo.v"]
@@ -98,7 +102,7 @@ def main():
     make_testbench(args.top, mapping, [{"switches": 0, "buttons": 0, "cycles": 1}])
     if not 1024 <= args.port <= 65535:
         parser.error("Port must be between 1024 and 65535")
-    handler = handler_for(sources, args.top, mapping, args.generation, args.port)
+    handler = handler_for(sources, args.top, mapping, args.generation, args.port, args.enable_editor)
     with HTTPServer(("127.0.0.1", args.port), handler) as server:
         print(f"BoardRun: http://127.0.0.1:{args.port}/web/ (trusted local designs only)", flush=True)
         try:

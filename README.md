@@ -4,7 +4,7 @@ An open-source-intended virtual FPGA lab for running and verifying existing Veri
 
 ## Development status
 
-BoardRun provides real command-line RTL/testbench simulation with Icarus Verilog and timestamped Nexys2 signal playback exported from VCD. A local browser-based 3D board viewer is available for recorded traces. Local stepped RTL input is available for trusted designs. GitHub Pages serves static playback only. A full waveform UI and hosted code execution are not implemented yet.
+BoardRun provides real command-line RTL/testbench simulation with Icarus Verilog and timestamped Nexys2 signal playback exported from VCD. A local browser-based 3D board viewer is available for recorded traces. Local stepped RTL input is available for trusted designs. GitHub Pages serves static playback only. The browser also includes an HDL editor and mapped board waveform viewer. Hosted code execution is not implemented yet.
 
 ## Run locally (trusted designs)
 
@@ -55,6 +55,18 @@ python -m boardrun.local_server my_design.v --top my_top --mapping my_ports.json
 ```
 
 The mapping JSON uses board keys switches, buttons, clock, leds, segments, anodes and values that are simple DUT port names. Unmapped outputs remain unknown. Map matching widths and directions yourself; the generated wrapper is not a synthesis or pin-direction validator. Input history is replayed from time zero on each request, preserving deterministic sequential state but not arbitrary external side effects or continuously running real-time simulation. Each session is bounded to 128 steps. Reset starts a fresh history. Only run trusted local HDL; never expose the loopback service to the public internet. The GUI button controls are held levels rather than momentary hardware gestures.
+
+## HDL workspace and waveforms
+
+The public GitHub Pages site supports editing/importing/downloading multiple Verilog and SystemVerilog source files and viewing waveforms from imported or demo board traces. To compile and run your own trusted HDL from the browser, explicitly enable the local editor:
+
+```sh
+python -m boardrun.local_server --enable-editor
+```
+
+Open http://127.0.0.1:8000/web/, edit the project, select the testbench top and language generation, and click Compile & run locally. Compiler and runtime messages appear separately. A testbench can generate a VCD using $dumpfile and $dumpvars; provide a matching hierarchical board mapping to view board outputs and their waveforms. Leave mapping empty to run without board playback. The waveform viewer displays mapped board signals/bits, not all internal VCD nets. The cursor is synchronized with the board playback timeline.
+
+Editor files are held in memory and lost on refresh unless downloaded. The local compiler is opt-in, runs only on loopback, and is not a sandbox: HDL can access files and invoke simulator system tasks as the local user. Only run code you trust; never expose the service publicly. The project limit is 24 files and 256 KiB, compile and simulation each time out after 10 seconds, and returned diagnostics and mapped traces are bounded. Local board control still uses the separate startup-configured design.
 
 ## Compatibility
 
