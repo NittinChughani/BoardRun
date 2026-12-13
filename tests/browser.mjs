@@ -14,7 +14,7 @@ try{
   await page.goto("http://127.0.0.1:8765/web/");
   await page.locator("#board-svg").waitFor();
   assert.equal(await page.locator("#update-card").isHidden(),true);
-  await page.route("**/release.json",route=>route.fulfill({json:{version:"0.6.3",summary:"Test update"}}));
+  await page.route("**/release.json",route=>route.fulfill({json:{version:"0.6.4",summary:"Test update"}}));
   await page.evaluate(()=>window.dispatchEvent(new Event("focus")));
   await page.locator("#update-card").waitFor({state:"visible"});
   assert.equal(await page.locator("#update-title").textContent(),"BoardRun update available");
@@ -31,6 +31,10 @@ try{
   assert.equal(await page.locator("#signal-leds").textContent(),"11111100");
   await page.locator("#wave-signal").selectOption({label:"nexys2_tb.dut.led"});
   assert.match(await page.locator("#wave-value").textContent(),/11111100/);
+  assert.equal(await page.locator("#board-switch-0").getAttribute("aria-pressed"),"true");
+  assert.equal(await page.getByRole("button",{name:"SW0",exact:true}).getAttribute("aria-pressed"),"true");
+  await page.locator("#live-reset").click();
+  await page.waitForFunction(()=>document.querySelector("#signal-leds").textContent==="00000000",{},{timeout:45000});
   await page.locator("#board-switch-0").click();
   await page.waitForFunction(()=>document.querySelector("#signal-leds").textContent==="00000001",{},{timeout:45000});
   assert.equal(await page.locator("#board-led-0").getAttribute("data-state"),"1");
@@ -78,6 +82,31 @@ try{
   assert.equal(await page.locator("#board-led-0").getAttribute("data-state"),"1");
   await page.locator("#scrub").evaluate(el=>{el.value=31;el.dispatchEvent(new Event("input"));});
   assert.equal(await page.locator("#signal-leds").textContent(),"00001111");
+  // Counter testbench has no physical switch signal: inputs start off, not unknown.
+  assert.equal(await page.locator("#board-switch-0").getAttribute("aria-pressed"),"false");
+  assert.equal(await page.locator("#signal-switches").textContent(),"xxxxxxxx");
+  // The old demo DUT no longer exists. A failed live simulation must not freeze inputs.
+  await page.locator("#board-switch-0").click();
+  assert.equal(await page.locator("#board-switch-0").getAttribute("aria-pressed"),"true");
+  await page.waitForFunction(()=>document.querySelector("#live-info").textContent.includes("circuit not simulated"),{},{timeout:45000});
+  assert.equal(await page.locator("#signal-leds").textContent(),"xxxxxxxx");
+  assert.equal(await page.getByRole("button",{name:"SW0",exact:true}).getAttribute("aria-pressed"),"true");
+  await page.locator("#board-switch-0").click();
+  await page.waitForFunction(()=>document.querySelector("#board-switch-0").getAttribute("aria-disabled")==="false",{},{timeout:45000});
+  assert.equal(await page.locator("#board-switch-0").getAttribute("aria-pressed"),"false");
+  // Configure the actual counter DUT. BTN0 drives reset; the four output bits are zero-extended.
+  await page.getByText("Browser board design",{exact:true}).click();
+  await page.locator("#live-top").fill("counter");
+  await page.locator("#live-map").fill(JSON.stringify({clock:"clk",buttons:"reset",leds:"count"}));
+  await page.locator("#live-start").click();
+  await page.waitForFunction(()=>document.querySelector("#live-info").textContent.startsWith("Browser RTL"),{},{timeout:45000});
+  await page.locator("#board-button-0").click();
+  await page.waitForFunction(()=>document.querySelector("#signal-leds").textContent==="00000000",{},{timeout:45000});
+  await page.locator("#board-button-0").click();
+  await page.waitForFunction(()=>document.querySelector("#signal-leds").textContent==="00000001",{},{timeout:45000});
+  await page.locator("#board-switch-0").click();
+  await page.waitForFunction(()=>document.querySelector("#signal-leds").textContent==="00000010",{},{timeout:45000});
+  assert.equal(await page.locator("#board-switch-0").getAttribute("aria-pressed"),"true");
   await page.getByText("Board mapping and VCD settings",{exact:true}).click();
   await page.locator("#editor-wave").fill("missing.vcd");
   await page.locator("#editor-run").click();
