@@ -4,7 +4,7 @@ An open-source-intended virtual FPGA lab for running and verifying existing Veri
 
 ## Development status
 
-This first foundation provides real command-line RTL/testbench simulation with Icarus Verilog. The interactive 3D Nexys2 board, live input/output bridge, waveform UI and web interface are not implemented yet.
+BoardRun provides real command-line RTL/testbench simulation with Icarus Verilog and timestamped Nexys2 signal playback exported from VCD. The interactive 3D board, live input/output bridge, waveform UI and web interface are not implemented yet.
 
 ## Run locally (trusted designs)
 
@@ -18,6 +18,10 @@ python -m unittest discover -s tests -v
 The runner creates a new output directory, compiles all supplied Verilog sources and runs the chosen top module. The example writes a VCD waveform and checks behavioral, dataflow and structural implementations against one another.
 
 For isolated local execution, build the supplied Docker image and follow docs/architecture.md. Do not expose the local runner as a public API.
+
+## Nexys2 playback
+
+Run the [Nexys2 fixture and export a board trace](docs/playback.md). The playback contract preserves all four digital logic states, the VCD timescale and mapped board signals without recomputing the circuit.
 
 ## Compatibility
 
