@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {spawn} from "node:child_process";
-import {mkdir,readFile} from "node:fs/promises";
+import {mkdir,readFile,writeFile} from "node:fs/promises";
 import {chromium} from "playwright";
 import {validateTrace,digitState,unknown,scanPreview} from "../web/trace.js";
 import {detectTestbench,compilerDiagnostics,exportVCD} from "../web/project-tools.js";
@@ -34,8 +34,38 @@ try{
   browser=await chromium.launch({args:["--use-angle=swiftshader","--enable-unsafe-swiftshader"]});
   const page=await browser.newPage({viewport:{width:1280,height:800}});
   const errors=[];page.on("pageerror",e=>errors.push(e.message));
-  await page.goto("http://127.0.0.1:8765/web/");
+  // Gate the real startup module to inspect static placeholders before hydration.
+  let releaseBoot;
+  const bootGate=new Promise(resolve=>{releaseBoot=resolve;});
+  const holdViewer=async route=>{await bootGate;await route.continue();};
+  await page.route("**/viewer.js*",holdViewer);
+  try{
+    await page.goto("http://127.0.0.1:8765/web/",{waitUntil:"commit"});
+    await page.locator("#board-boot").waitFor({state:"visible"});
+    await page.locator("#code-boot").waitFor({state:"visible"});
+    assert.equal(await page.locator("#editor-tabs .boot-file").count(),2);
+    assert.equal(await page.locator("#open-tabs .boot-tab").count(),2);
+    assert.equal(await page.locator("#wave-loading .skeleton-wave").isVisible(),true);
+    assert.equal(await page.locator("#trace-loading .sk-scrub").isVisible(),true);
+    await mkdir("build/layout-checks",{recursive:true});
+    // Playwright screenshot waits for document.fonts.ready, which can depend
+    // on the deliberately gated startup module. Capture the already-rendered
+    // loading layout through Chromium instead, without releasing that gate.
+    const cdp=await page.context().newCDPSession(page);
+    try{
+      const {cssContentSize}=await cdp.send("Page.getLayoutMetrics");
+      const {data}=await cdp.send("Page.captureScreenshot",{
+        format:"png",fromSurface:true,captureBeyondViewport:true,
+        clip:{x:0,y:0,width:Math.ceil(cssContentSize.width),height:Math.ceil(cssContentSize.height),scale:1}
+      });
+      await writeFile("build/layout-checks/section-loading.png",Buffer.from(data,"base64"));
+    }finally{await cdp.detach();}
+  }finally{releaseBoot();}
   await page.locator("#board-svg").waitFor();
+  await page.unroute("**/viewer.js*",holdViewer);
+  await page.waitForFunction(()=>document.querySelector("#wave-loading").dataset.loading==="false");
+  assert.equal(await page.locator("#board-boot,#code-boot,.boot-file,.boot-tab").count(),0);
+  assert.equal(await page.locator("#wave-loading .skeleton-wave").isHidden(),true);
   assert.equal(await page.locator("#editor-name").isVisible(),false);
   assert.equal(await page.locator("#manual-inputs").evaluate(e=>e.open),false);
   assert.equal(await page.locator("#live-switches").isVisible(),false);
@@ -112,7 +142,7 @@ try{
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   await page.setViewportSize({width:1280,height:800});
   assert.equal(await page.locator("#update-card").isHidden(),true);
-  await page.route("**/release.json*",route=>route.fulfill({json:{version:"0.8.3",summary:"Test update"}}));
+  await page.route("**/release.json*",route=>route.fulfill({json:{version:"0.8.4",summary:"Test update"}}));
   await page.evaluate(()=>window.dispatchEvent(new Event("focus")));
   await page.locator("#update-card").waitFor({state:"visible"});
   assert.equal(await page.locator("#update-title").textContent(),"BoardRun update available");
@@ -120,26 +150,26 @@ try{
   const toast=await page.locator("#update-card").boundingBox();assert.ok(toast.width<=360&&Math.abs(toast.x+toast.width-1260)<2&&Math.abs(toast.y+toast.height-780)<2);
   // Click the real refresh action. The mock server still serves this build,
   // so the requested version is pending rather than falsely marked installed.
-  await Promise.all([page.waitForURL(/release=0\.8\.3.*refresh=/),page.locator("#update-action").click()]);
+  await Promise.all([page.waitForURL(/release=0\.8\.4.*refresh=/),page.locator("#update-action").click()]);
   await page.locator("#board-svg").waitFor();
   await page.locator("#update-retry").waitFor({state:"visible"});
-  assert.equal(await page.locator("#workspace-version").textContent(),"v0.8.2");
+  assert.equal(await page.locator("#workspace-version").textContent(),"v0.8.3");
   await page.evaluate(()=>window.dispatchEvent(new Event("focus")));
   assert.equal(await page.locator("#update-card").isHidden(),true);
   await page.reload();
   await page.locator("#update-retry").waitFor({state:"visible"});
   assert.equal(await page.locator("#update-card").isHidden(),true);
   await page.unroute("**/release.json*");
-  await page.route("**/release.json*",route=>route.fulfill({json:{version:"0.8.4",summary:"Next release"}}));
+  await page.route("**/release.json*",route=>route.fulfill({json:{version:"0.8.5",summary:"Next release"}}));
   await page.evaluate(()=>window.dispatchEvent(new Event("focus")));
   await page.locator("#update-card").waitFor({state:"visible"});
   await page.locator("#update-dismiss").click();
   assert.equal(await page.locator("#update-card").isHidden(),true);
   await page.unroute("**/release.json*");
-  assert.ok(await page.evaluate(()=>[...document.scripts].filter(s=>s.type==="module").every(s=>s.src.includes("?v=0.8.2"))));
-  assert.ok(await page.evaluate(()=>performance.getEntriesByType("resource").some(e=>e.name.includes("/release.js?v=0.8.2"))));
-  await page.evaluate(()=>sessionStorage.setItem("boardrun.update.v2",JSON.stringify({pending:"0.8.2",dismissed:null})));
-  await page.goto("http://127.0.0.1:8765/web/?release=0.8.2");
+  assert.ok(await page.evaluate(()=>[...document.scripts].filter(s=>s.type==="module").every(s=>s.src.includes("?v=0.8.3"))));
+  assert.ok(await page.evaluate(()=>performance.getEntriesByType("resource").some(e=>e.name.includes("/release.js?v=0.8.3"))));
+  await page.evaluate(()=>sessionStorage.setItem("boardrun.update.v2",JSON.stringify({pending:"0.8.3",dismissed:null})));
+  await page.goto("http://127.0.0.1:8765/web/?release=0.8.3");
   await page.locator("#board-svg").waitFor();
   assert.equal(await page.locator("#update-retry").isHidden(),true);
   assert.equal(await page.locator("#update-card").isHidden(),true);
@@ -153,6 +183,10 @@ try{
   await page.waitForFunction(()=>document.querySelector("#console-loading").dataset.loading==="true");
   assert.equal(await page.locator("#signals").getAttribute("aria-busy"),"true");
   assert.equal(await page.locator("#wave-loading").getAttribute("data-loading"),"true");
+  assert.equal(await page.locator("#wave-loading .sk-wave-lane").count(),3);
+  assert.equal(await page.locator("#trace-loading .sk-scrub").isVisible(),true);
+  assert.equal(await page.locator("#board-svg").isVisible(),true);
+  assert.equal(await page.locator("#code-boot").count(),0);
   assert.equal(await page.locator("#console-loading .skeleton-lines i").first().evaluate(e=>getComputedStyle(e).animationName),"br-skeleton-shimmer");
   assert.equal(await page.locator("#editor-code").isVisible(),true);
   await page.emulateMedia({reducedMotion:"reduce"});
@@ -162,7 +196,7 @@ try{
   await page.context().unroute("**/engine/*.wasm",slowEngine);
   assert.equal(await page.locator("#console-loading").getAttribute("data-loading"),"false");
   assert.equal(await page.locator("#signals").getAttribute("aria-busy"),"false");
-  assert.equal(await page.locator("#wave-loading .skeleton-lines").isHidden(),true);
+  assert.equal(await page.locator("#wave-loading .skeleton-wave").isHidden(),true);
   assert.match(await page.locator("#editor-status").textContent(),/^Simulation completed\./,await page.locator("#editor-console").textContent());
   assert.doesNotMatch(await page.locator("#editor-console").textContent(),/error: Failed to open [\x27"]system\.vpi/);
   assert.match(await page.locator("#editor-console").textContent(),/VCD info: dumpfile wave.vcd opened/);
