@@ -24,7 +24,8 @@ export function createBoard(host,onToggle){
  rect(184,109,89,89,"#242a2b");rect(198,122,62,61,"#41484a");text(230,211,"SPARTAN-3E",7);text(309,232,"50 MHz",5);
  const lights=[],switches=[],buttons=[],digits=[];
  for(let i=0;i<4;i++){const x=202-i*38,y=78;rect(x-17,y-25,34,49,"#22292a");rect(x-14,y-22,28,43,"#303a36");
-  const segments=[];for(const [dx,dy,w,h] of [[-9,-19,18,4],[9,-16,4,14],[9,2,4,14],[-9,15,18,4],[-13,2,4,14],[-13,-16,4,14],[-9,-2,18,4],[13,17,3,3]])segments.push(rect(x+dx,y+dy,w,h,"#3c4843",svg,{rx:.7}));digits.push(segments);}
+  const segments=[];for(const [dx,dy,w,h] of [[-9,-19,18,4],[9,-16,4,14],[9,2,4,14],[-9,15,18,4],[-13,2,4,14],[-13,-16,4,14],[-9,-2,18,4],[13,17,3,3]])segments.push(rect(x+dx,y+dy,w,h,"#3c4843",svg,{rx:.7}));digits.push(segments);segments.forEach((el,j)=>el.id="board-segment-"+i+"-"+j);}
+ const displayStatus=text(126,111,"DISPLAY X / Z",6);displayStatus.id="board-display-status";displayStatus.setAttribute("fill","#dca950");
  function control(kind,i,x,y,w,h){const g=make("g",{id:"board-"+(kind==="switches"?"switch":"button")+"-"+i,role:"button",tabindex:0,"aria-label":"Board "+(kind==="switches"?"SW":"BTN")+i,"aria-pressed":"false","aria-disabled":"true",class:"board-input"},svg);
   const title=make("title",{},g);title.textContent=(kind==="switches"?"Switch ":"Pushbutton ")+i;
   rect(x-3,y-3,w+6,h+6,"transparent",g,{class:"board-hit",rx:2});
@@ -41,7 +42,7 @@ export function createBoard(host,onToggle){
   for(let i=0;i<8;i++){const v=bit(sw,i),{g,lever}=switches[i];g.dataset.state=v;g.setAttribute("aria-pressed",String(v==="1"));lever.setAttribute("y",v==="1"?268:283);fill(lever,v,"#c7fa79","#e1e8de");}
   for(let i=0;i<4;i++){const v=bit(btn,i),{g,cap}=buttons[i];g.dataset.state=v;g.setAttribute("aria-pressed",String(v==="1"));fill(cap,v,"#a6dc68","#293330");}
  }
- function apply(s){for(let i=0;i<8;i++)fill(lights[i],bit(s.leds,i));for(let i=0;i<4;i++)for(let j=0;j<8;j++)fill(digits[i][j],digitState(s,i,j),"#ff583f","#3c4843");fill(clock,s.clock);}
+ function apply(s){for(let i=0;i<8;i++)fill(lights[i],bit(s.leds,i));let uncertain=false;for(let i=0;i<4;i++)for(let j=0;j<8;j++){const v=digitState(s,i,j),el=digits[i][j];fill(el,v,"#ff583f","#3c4843");if(v==="x"||v==="z"){uncertain=true;el.setAttribute("fill","#3c4843");}}displayStatus.setAttribute("visibility",uncertain?"visible":"hidden");fill(clock,s.clock);}
  function setEnabled(enabled){for(const {g} of [...switches,...buttons])g.setAttribute("aria-disabled",String(!enabled));svg.setAttribute("aria-busy",String(!enabled));}
  host.replaceChildren(svg);apply(unknown());applyInputs("00000000","0000");return {apply,applyInputs,setEnabled};
 }

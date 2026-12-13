@@ -81,3 +81,7 @@ The small bottom-right update card appears only when a newer published version i
 Target standard Verilog behavioral, dataflow, structural and mixed modeling, including multiple modules, hierarchical testbenches and simulation-only constructs. SystemVerilog support is limited to the selected engine's implementation. RTL simulation does not establish synthesis compatibility, electrical fidelity, FPGA timing or proprietary primitive support.
 
 See [architecture and roadmap](docs/architecture.md).
+
+### Counter with LED and seven-segment output
+
+Use `examples/counter_display.v` and `examples/counter_display_tb.v` with top `counter_tb`, VCD `wave.vcd`, and `examples/counter_display_mapping.json`. For live stepping select DUT `counter` and named mapping `{"switches":"sw","buttons":"btn","clock":"clk","leds":"led","segments":"seg","anodes":"an"}`. BTN0 resets, SW0 enables counting, and each live step advances one clock. The rightmost display shows hexadecimal 0–F. Unknown or high-impedance display segments remain dark and are identified by a DISPLAY X / Z indicator; actual four-state values remain visible in the signal monitor.

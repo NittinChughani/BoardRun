@@ -1,0 +1,8 @@
+{
+  "switches": "counter_tb.sw",
+  "buttons": "counter_tb.btn",
+  "clock": "counter_tb.clk",
+  "leds": "counter_tb.led",
+  "segments": "counter_tb.seg",
+  "anodes": "counter_tb.an"
+}
