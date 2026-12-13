@@ -17,11 +17,13 @@ try{
   await page.locator("#update-action").click();
   assert.equal(await page.locator("#editor-run").isDisabled(),false);
   await page.locator("#editor-run").click();
-  await page.waitForFunction(()=>document.querySelector("#editor-status").textContent.startsWith("Simulation completed."),{},{timeout:45000});
+  await page.waitForFunction(()=>!document.querySelector("#editor-run").disabled,{},{timeout:45000});
+  assert.match(await page.locator("#editor-status").textContent(),/^Simulation completed\./,await page.locator("#editor-console").textContent());
   await page.locator("#scrub").evaluate(el=>{el.value=el.max;el.dispatchEvent(new Event("input"));});
   assert.equal(await page.locator("#signal-leds").textContent(),"11111100");
   await page.locator("#wave-signal").selectOption({label:"nexys2_tb.dut.led"});
   assert.match(await page.locator("#wave-value").textContent(),/11111100/);
+  await page.getByText("Browser board design",{exact:true}).click();
   await page.locator("#live-start").click();
   await page.waitForFunction(()=>document.querySelector("#live-info").textContent.startsWith("Browser RTL"),{},{timeout:45000});
   await page.getByRole("button",{name:"SW0",exact:true}).click();

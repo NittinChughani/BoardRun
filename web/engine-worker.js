@@ -16,7 +16,7 @@ self.onmessage=async({data:p})=>{
   const sources=[];
   for(const f of p.files){pp.FS.writeFile("/"+f.name,f.content+"\n");if(/\.(v|sv)$/i.test(f.name))sources.push("/"+f.name);}
   if(!sources.length)throw Error("No Verilog source files");
-  const pr=call(pp,["-L","-I/",...sources]);compileLog=errors.get();
+  const pr=call(pp,["-L",...sources]);compileLog=errors.get();
   if(pr!==0)throw Error("Preprocessing failed");
   const ivl=await ivlFactory({print:errors.push,printErr:errors.push});
   const conf=["basedir:/","module:system.vpi","generation:"+p.generation,"generation:no-specify","root:"+p.top,"out:/out.vvp","iwidth:32","widthcap:65536","functor:cprop","functor:nodangle","flag:DLL=vvp.tgt"].join("\n")+"\n";
