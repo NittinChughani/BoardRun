@@ -264,3 +264,28 @@ details[open]>:not(summary){animation:br-reveal var(--motion-duration) var(--mot
 .board-input{touch-action:none}
 
 .run-config{display:flex;align-items:center;gap:8px}.run-config label{flex:1;min-width:0}.run-config button{flex:0 0 auto;font-size:11px}#inline-diagnostics{max-height:120px;overflow:auto;padding:4px 0}.source-diagnostic{display:block;width:100%;text-align:left;font:11px/1.4 ui-monospace,monospace;color:#ffb1a3;border:0;background:#352629;white-space:normal}.source-diagnostic.warning{color:#e5ce91;background:#302c23}
+
+/* Skeleton shimmer: keep geometry stable, never obscure board controls or source.
+   Only actual pending initial results/compilation trigger these placeholders. */
+.loading-slot{position:relative;min-width:0}
+#console-loading{margin:0 16px 16px}
+#console-loading #editor-console{margin:0}
+#wave-loading{margin-top:12px}
+#wave-loading #wave-canvas{margin-top:0}
+.skeleton-lines{display:none;position:absolute;inset:1px;border-radius:5px;background:#111114;padding:16px;gap:12px;flex-direction:column;overflow:hidden;pointer-events:none}
+.loading-slot[data-loading=true] .skeleton-lines{display:flex;animation:br-skeleton-in 180ms ease-out 100ms both}
+.skeleton-lines i,#signals[data-loading=true] dd::after{display:block;height:10px;border-radius:3px;background:linear-gradient(105deg,#242428 20%,#38383e 45%,#242428 70%);background-size:240% 100%;animation:br-skeleton-shimmer 1.45s linear infinite}
+.skeleton-lines i:nth-child(1){width:38%}
+.skeleton-lines i:nth-child(2){width:76%}
+.skeleton-lines i:nth-child(3){width:59%}
+.skeleton-lines i:nth-child(4){width:84%}
+.skeleton-lines i:nth-child(5){width:46%}
+#wave-loading .skeleton-lines{justify-content:space-evenly;gap:8px}
+#wave-loading .skeleton-lines i{height:8px}
+#signals[data-loading=true] dd{position:relative}
+#signals[data-loading=true] dd::after{content:"";position:absolute;inset:2px 0;height:auto;min-width:1ch;animation:br-skeleton-shimmer 1.45s linear infinite,br-skeleton-in 180ms ease-out 100ms both;pointer-events:none}
+@keyframes br-skeleton-in{from{opacity:0}to{opacity:1}}
+@keyframes br-skeleton-shimmer{from{background-position:220% 0}to{background-position:0 0}}
+@media(prefers-reduced-motion:reduce){
+ .loading-slot[data-loading=true] .skeleton-lines,.skeleton-lines i,#signals[data-loading=true] dd::after{animation:none!important}
+}
