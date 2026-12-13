@@ -1,0 +1,28 @@
+name: Persistent engine verification
+on:
+  pull_request:
+    paths:
+      - 'scripts/build-persistent.sh'
+      - 'scripts/patch-persistent.py'
+      - 'tests/persistent-runtime.mjs'
+      - '.github/workflows/persistent-engine.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  runtime:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: sudo apt-get update && sudo apt-get install -y git make autoconf gperf bison flex python3
+      - run: bash scripts/build-persistent.sh
+      - run: timeout 120s node tests/persistent-runtime.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-persistent-runtime
+          path: build/persistent-engine/
+          if-no-files-found: error

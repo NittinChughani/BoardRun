@@ -13,7 +13,7 @@ self.onmessage=async({data:p})=>{
   if(size>262144)throw Error("Project exceeds 256 KiB");
   const vvpFactory=(await import("./engine/vvp.js")).default;
   const pre=collector(4*1024*1024),errors=collector(65536),logs=collector(65536);
-  if(p.stimulus!==undefined&&(p.top!=="boardrun_live_wrapper"||typeof p.stimulus!=="string"||!/^(?:[0-9a-f]{4}\n){513}$/.test(p.stimulus)))throw Error("Invalid live stimulus");
+  if(p.stimulus!==undefined&&(p.top!=="boardrun_live_wrapper"||typeof p.stimulus!=="string"||!/^(?:[0-9a-f]{8}\n){513}$/.test(p.stimulus)))throw Error("Invalid live stimulus");
   let program;
   if(p.compiledProgram!==null&&p.compiledProgram!==undefined){if(p.top!=="boardrun_live_wrapper"||p.stimulus===undefined||!(p.compiledProgram instanceof Uint8Array)||!p.compiledProgram.length||p.compiledProgram.length>8*1024*1024)throw Error("Invalid live compiled program");program=p.compiledProgram;}else{
   const [ppFactory,ivlFactory]=await Promise.all(["ivlpp","ivl"].map(async n=>(await import("./engine/"+n+".js")).default));

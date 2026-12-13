@@ -1,1 +1,1 @@
-export const RELEASE={"version":"0.8.0","summary":"Nexys2 momentary buttons, independent slow run/pause clock, and trace-derived multiplex scan preview."};
+export const RELEASE={"version":"0.8.1","summary":"Engine foundation: batched clocks, mapping and top detection, source diagnostics, waveform export."};
