@@ -38,7 +38,7 @@ try{
   assert.equal(await page.locator("body").evaluate(el=>el.classList.contains("board-expanded")),false);
   await page.locator("#mode-workbench").click();
   assert.equal(await page.locator("#update-card").isHidden(),true);
-  await page.route("**/release.json",route=>route.fulfill({json:{version:"0.7.1",summary:"Test update"}}));
+  await page.route("**/release.json",route=>route.fulfill({json:{version:"0.7.2",summary:"Test update"}}));
   await page.evaluate(()=>window.dispatchEvent(new Event("focus")));
   await page.locator("#update-card").waitFor({state:"visible"});
   assert.equal(await page.locator("#update-title").textContent(),"BoardRun update available");
@@ -51,6 +51,18 @@ try{
   await page.locator("#editor-run").click();
   await page.waitForFunction(()=>!document.querySelector("#editor-run").disabled,{},{timeout:45000});
   assert.match(await page.locator("#editor-status").textContent(),/^Simulation completed\./,await page.locator("#editor-console").textContent());
+  assert.doesNotMatch(await page.locator("#editor-console").textContent(),/error: Failed to open [\x27"]system\.vpi/);
+  assert.match(await page.locator("#editor-console").textContent(),/VCD info: dumpfile wave.vcd opened/);
+  // A real elaboration failure must remain an error, not a successful run.
+  await page.locator("#editor-top").fill("missing_boardrun_root");
+  await page.locator("#editor-run").click();
+  await page.waitForFunction(()=>!document.querySelector("#editor-run").disabled,{},{timeout:45000});
+  assert.match(await page.locator("#editor-status").textContent(),/^Compilation failed/);
+  assert.match(await page.locator("#editor-console").textContent(),/Unable to find the root module/);
+  await page.locator("#editor-top").fill("nexys2_tb");
+  await page.locator("#editor-run").click();
+  await page.waitForFunction(()=>!document.querySelector("#editor-run").disabled,{},{timeout:45000});
+  assert.match(await page.locator("#editor-status").textContent(),/^Simulation completed\./);
   await page.locator("#scrub").evaluate(el=>{el.value=el.max;el.dispatchEvent(new Event("input"));});
   assert.equal(await page.locator("#signal-leds").textContent(),"11111100");
   await page.locator("#wave-signal").selectOption({label:"nexys2_tb.dut.led"});
