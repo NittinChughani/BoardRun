@@ -14,6 +14,10 @@ try{
   const errors=[];page.on("pageerror",e=>errors.push(e.message));
   await page.goto("http://127.0.0.1:8765/web/");
   await page.locator("#board-svg").waitFor();
+  assert.equal(await page.locator("html").evaluate(e=>getComputedStyle(e).backgroundColor),"rgb(14, 14, 16)");
+  assert.equal(await page.locator("#editor-pane").evaluate(e=>getComputedStyle(e).backgroundColor),"rgb(23, 23, 25)");
+  assert.equal(await page.locator(".code-shell").evaluate(e=>getComputedStyle(e).backgroundColor),"rgb(30, 34, 42)");
+  assert.equal(await page.locator("#editor-run").evaluate(e=>getComputedStyle(e).backgroundColor),"rgb(185, 239, 128)");
   assert.equal(await page.locator("body").getAttribute("data-layout"),"workbench");
   assert.equal(await page.locator("#editor-pane").isVisible(),true);
   assert.equal(await page.locator("#hardware-pane").isVisible(),true);
@@ -227,7 +231,7 @@ try{
   await page.locator("#editor-map").fill("{\"switches\":\"counter_tb.sw\",\"buttons\":\"counter_tb.btn\",\"clock\":\"counter_tb.clk\",\"leds\":\"counter_tb.led\",\"segments\":\"counter_tb.seg\",\"anodes\":\"counter_tb.an\"}");
   await page.locator("#editor-run").click();
   await page.waitForFunction(()=>!document.querySelector("#editor-run").disabled,{},{timeout:45000});
-  assert.match(await page.locator("#editor-status").textContent(),/^Simulation completed/);
+  assert.match(await page.locator("#editor-status").textContent(),/^Simulation completed/,await page.locator("#editor-console").textContent());
   await page.locator("#scrub").evaluate(el=>{el.value=31;el.dispatchEvent(new Event("input"));});
   assert.equal(await page.locator("#signal-leds").textContent(),"00001111");
   assert.equal(await page.locator("#signal-segments").textContent(),"10001110");
@@ -276,6 +280,7 @@ try{
   await page.waitForFunction(()=>document.querySelector("#live-info").textContent.startsWith("Browser RTL")&&document.querySelector("#signal-leds").textContent==="00000000",{},{timeout:45000});
   assert.equal(await page.locator("#live-top").inputValue(),"switch_display");
   const decoder=["11000000","11111001","10100100","10110000","10011001","10010010","10000010","11111000","10000000","10010000","10001000","10000011","11000110","10100001","10000110","10001110"];
+  assert.equal(await page.locator("#signal-segments").textContent(),decoder[0]);
   let previous=0;
   for(let i=1;i<16;i++){
     const value=i^(i>>1),bit=Math.log2(previous^value);

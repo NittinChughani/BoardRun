@@ -9,13 +9,13 @@ export function setupWaveform(onSeek){
   function draw(){
     const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h||!ctx)return;
     const dpr=Math.min(devicePixelRatio,2);canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);ctx.scale(dpr,dpr);
-    ctx.fillStyle="#101612";ctx.fillRect(0,0,w,h);ctx.font="12px monospace";ctx.fillStyle="#a3aca0";
+    ctx.fillStyle="#111114";ctx.fillRect(0,0,w,h);ctx.font="12px monospace";ctx.fillStyle="#a3a3ad";
     if(!trace){$("wave-value").textContent="No trace loaded";ctx.fillText("Load a trace to inspect its signals.",16,28);return;}
     const start=28,end=Math.max(29,w-20),den=BigInt(trace.endTick)||1n;
     const x=t=>start+Number((BigInt(t)*1000000n)/den)/1000000*(end-start);
     const [key,b]=selector.value.split(":"),signal=key==="internal"?internal[Number(b)]:null,isBit=signal?signal.width===1:b!==undefined||PORTS[key]===1;
     const val=f=>signal?valueAt(signal,f.tick):b===undefined?f.signals[key]:bit(f.signals[key],Number(b));
-    ctx.strokeStyle="#27352d";for(let i=0;i<=4;i++){const gx=start+(end-start)*i/4;ctx.beginPath();ctx.moveTo(gx,16);ctx.lineTo(gx,h-28);ctx.stroke();ctx.fillStyle="#a3aca0";ctx.fillText(String(den*BigInt(i)/4n),Math.min(gx,w-65),h-10);}
+    ctx.strokeStyle="#303034";for(let i=0;i<=4;i++){const gx=start+(end-start)*i/4;ctx.beginPath();ctx.moveTo(gx,16);ctx.lineTo(gx,h-28);ctx.stroke();ctx.fillStyle="#a3a3ad";ctx.fillText(String(den*BigInt(i)/4n),Math.min(gx,w-65),h-10);}
     const frames=signal?[{tick:"0"},...signal.changes.filter(c=>c[0]!=="0").map(c=>({tick:c[0]}))]:trace.frames;let previous=null;
     for(let i=0;i<frames.length;){const f=frames[i],v=val(f);let j=i+1;while(j<frames.length&&val(frames[j])===v)j++;
       const a=x(f.tick),z=j<frames.length?x(frames[j].tick):end;

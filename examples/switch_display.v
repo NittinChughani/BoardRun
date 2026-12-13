@@ -4,7 +4,7 @@ module switch_display(
     input [3:0] btn,
     input clk,
     output [7:0] led,
-    output reg [7:0] seg,
+    output [7:0] seg,
     output [3:0] an
 );
     // Each LED follows its corresponding switch.
@@ -14,25 +14,31 @@ module switch_display(
     // BTN0 selects the upper nibble; otherwise show SW3-SW0.
     wire [3:0] digit = btn[0] ? sw[7:4] : sw[3:0];
 
-    always @* begin
-        case (digit)
-            4'h0: seg = 8'hC0;
-            4'h1: seg = 8'hF9;
-            4'h2: seg = 8'hA4;
-            4'h3: seg = 8'hB0;
-            4'h4: seg = 8'h99;
-            4'h5: seg = 8'h92;
-            4'h6: seg = 8'h82;
-            4'h7: seg = 8'hF8;
-            4'h8: seg = 8'h80;
-            4'h9: seg = 8'h90;
-            4'hA: seg = 8'h88;
-            4'hB: seg = 8'h83;
-            4'hC: seg = 8'hC6;
-            4'hD: seg = 8'hA1;
-            4'hE: seg = 8'h86;
-            4'hF: seg = 8'h8E;
-            default: seg = 8'hFF;
+    // A continuous assignment also evaluates when all inputs start at zero.
+    assign seg = decode_hex(digit);
+
+    function [7:0] decode_hex;
+        input [3:0] value;
+        begin
+        case (value)
+            4'h0: decode_hex = 8'hC0;
+            4'h1: decode_hex = 8'hF9;
+            4'h2: decode_hex = 8'hA4;
+            4'h3: decode_hex = 8'hB0;
+            4'h4: decode_hex = 8'h99;
+            4'h5: decode_hex = 8'h92;
+            4'h6: decode_hex = 8'h82;
+            4'h7: decode_hex = 8'hF8;
+            4'h8: decode_hex = 8'h80;
+            4'h9: decode_hex = 8'h90;
+            4'hA: decode_hex = 8'h88;
+            4'hB: decode_hex = 8'h83;
+            4'hC: decode_hex = 8'hC6;
+            4'hD: decode_hex = 8'hA1;
+            4'hE: decode_hex = 8'h86;
+            4'hF: decode_hex = 8'h8E;
+            default: decode_hex = 8'hFF;
         endcase
-    end
+        end
+    endfunction
 endmodule

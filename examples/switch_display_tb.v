@@ -34,11 +34,11 @@ module switch_display_tb;
             btn = 0;
             #1;
             if (led !== sw || seg !== expected[sw[3:0]] || an !== 4'he)
-                $fatal(1, "Lower digit mismatch at %h", sw);
+                $fatal(1, "Lower digit mismatch at %h: led=%h seg=%h an=%h expected=%h", sw, led, seg, an, expected[sw[3:0]]);
             btn = 1;
             #1;
             if (led !== sw || seg !== expected[sw[7:4]] || an !== 4'he)
-                $fatal(1, "Upper digit mismatch at %h", sw);
+                $fatal(1, "Upper digit mismatch at %h: led=%h seg=%h an=%h expected=%h", sw, led, seg, an, expected[sw[7:4]]);
         end
         $display("All 256 switch combinations passed.");
         $finish;

@@ -99,3 +99,5 @@ The workspace uses natural page scrolling and generous panel spacing instead of 
 ### Switch-driven hexadecimal display
 
 Select **Switch demo** in the project explorer and confirm replacing the current workspace (download existing HDL first). It loads `examples/switch_display.v` and its exhaustive testbench, configures the mappings, and connects the browser board. The eight LEDs mirror SW7–SW0 directly. With BTN0 OFF, the rightmost seven-segment digit displays SW3–SW0 in hexadecimal; BTN0 ON selects SW7–SW4. No clock steps are needed for this combinational circuit. The original counter example remains separate and retains its clocked behavior. The testbench checks all 256 switch combinations with both nibble selections.
+
+The workspace uses neutral charcoal panels and a cool blue-gray HDL editor with VS Code-inspired syntax highlighting. Green is reserved for primary actions, active inputs and meaningful signal/status accents; the board illustration retains its hardware colors.
