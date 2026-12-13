@@ -27,12 +27,12 @@ function buildWrapper(top,map){
  "initial begin", '$readmemh("boardrun_stimulus.hex", stimulus);',
  '$dumpfile("wave.vcd");',"$dumpvars(0,boardrun_live_wrapper);",
  "for (i=1; i<=stimulus[0]; i=i+1) begin",
- "switches = stimulus[i][7:0]; buttons = stimulus[i][11:8]; #10 clock = 1; #10 clock = 0;",
+ "switches = stimulus[i][7:0]; buttons = stimulus[i][11:8]; if (stimulus[i][12]) begin #10 clock = 1; #10 clock = 0; end else begin #20; end",
  "end","#1; $finish;","end","endmodule");
  return rows.join("\n");
 }
 function encodeSteps(steps){
- const words=[steps.length,...steps.map(s=>s.switches|(s.buttons<<8))];
+ const words=[steps.length,...steps.map(s=>s.switches|(s.buttons<<8)|(s.cycles<<12))];
  while(words.length<=BROWSER_LIMIT)words.push(0);
  return words.map(n=>n.toString(16).padStart(4,"0")).join("\n")+"\n";
 }
@@ -83,7 +83,7 @@ export async function setupLive({load,fail,stop,clearLive,getProject,setBoardEna
  for(const id of ["live-top","live-map"])$(id).addEventListener("input",saveConfig);
  function setConfig(candidate){$("live-top").value=candidate.top;$("live-map").value=JSON.stringify(candidate.map,null,2);saveConfig();}
  const isLocal=()=>local&&!browserSelected,limit=()=>isLocal()?LOCAL_LIMIT:BROWSER_LIMIT;
- const ready=()=>isLocal()?"Local simulator · 50 MHz stepped clock":"Ready · click a board input to simulate the configured DUT.";
+ const ready=()=>isLocal()?"Local simulator · 50 MHz stepped clock":"Ready · "+$("live-top").value+" · switches change inputs; Step clock advances the clock.";
  let steps=[],pending=[],inFlight=0,sw=0,btn=0,busy=false,editorBusy=false,epoch=0;
  const inputs=[];
  function group(id,count,kind){
@@ -158,25 +158,25 @@ export async function setupLive({load,fail,stop,clearLive,getProject,setBoardEna
    const end=data.frames.at(-1).signals;
    const noKnownOutputs=["leds","segments","anodes"].every(k=>!/[01]/.test(end[k]));
    boardInfo.title=noKnownOutputs?"No mapped output has a known value. Verify DUT mapping and reset/initialization.":"Board displays completed RTL output.";
-   if(pending.length)progress();else info.textContent=(isLocal()?"Local RTL":"Browser RTL")+" · "+steps.length+"/"+limit()+" cycles · "+(reused?"compiled design reused":"deterministic replay")+(noKnownOutputs?" · outputs X/Z: check mapping or reset":"");
+   if(pending.length)progress();else info.textContent=(isLocal()?"Local RTL":"Browser RTL")+" · "+(isLocal()?"":top+" · ")+steps.length+"/"+limit()+" events · "+steps.reduce((n,s)=>n+s.cycles,0)+" clock pulses · "+(reused?"compiled design reused":"deterministic replay")+(noKnownOutputs?" · outputs X/Z: check mapping or reset":"");
   }catch(e){if(token===epoch)failed(e);}
   finally{if(token===epoch){busy=false;inFlight=0;update();if(pending.length)pump();}}
  }
- function enqueue(nextSw,nextBtn,resetting=false,forceBrowser=false){
+ function enqueue(nextSw,nextBtn,resetting=false,forceBrowser=false,cycles=0){
   if(editorBusy||(resetting&&active()))return;
   stop();
   try{
    if(forceBrowser)browserSelected=true;
    prepare(forceBrowser);
    if(resetting){steps=[];pending=[];}
-   if(steps.length+pending.length+inFlight>=limit()){info.textContent="Step limit reached · reset the session before more inputs.";return;}
+   if(steps.length+pending.length+inFlight>=limit()){info.textContent="Event limit reached · reset the session before more inputs.";return;}
    sw=nextSw;btn=nextBtn;
-   pending.push({switches:sw,buttons:btn,cycles:1});update();
+   pending.push({switches:sw,buttons:btn,cycles});update();
    if(busy)progress();else pump();
   }catch(e){sw=nextSw;btn=nextBtn;invalidate(false);failed(e);update();}
  }
  function toggle(kind,i){if(kind==="switches")enqueue(sw^(1<<i),btn);else if(kind==="buttons")enqueue(sw,btn^(1<<i));}
- clock.onclick=()=>enqueue(sw,btn);reset.onclick=()=>enqueue(0,0,true);
+ clock.onclick=()=>enqueue(sw,btn,false,false,1);reset.onclick=()=>enqueue(0,0,true);
  start.onclick=()=>enqueue(0,0,true,true);
  connect.onclick=()=>{
   if(editorBusy||active())return;

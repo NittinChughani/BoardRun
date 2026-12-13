@@ -38,11 +38,12 @@ def make_testbench(top, mapping, steps):
             raise ValueError("Each step needs switches, buttons and cycles")
         for key, limit in (("switches", 255), ("buttons", 15), ("cycles", 64)):
             value = step[key]
-            if type(value) is not int or not (1 if key == "cycles" else 0) <= value <= limit:
+            if type(value) is not int or not 0 <= value <= limit:
                 raise ValueError(f"Invalid {key}")
         lines.extend([f"    switches = 8'd{step['switches']};",
                       f"    buttons = 4'd{step['buttons']};",
-                      f"    repeat ({step['cycles']}) begin #10 clock = 1; #10 clock = 0; end"])
+                      (f"    repeat ({step['cycles']}) begin #10 clock = 1; #10 clock = 0; end"
+                       if step["cycles"] else "    #20;")])
     lines.extend(["    #1; $finish;", "  end", "endmodule"])
     return "\n".join(lines) + "\n"
 
