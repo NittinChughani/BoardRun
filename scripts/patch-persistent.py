@@ -40,4 +40,10 @@ if build.count(needle) != 1:
     raise RuntimeError("Unexpected VVP link recipe")
 build = build.replace(needle, needle + " -sASYNCIFY=1 -sASYNCIFY_STACK_SIZE=131072")
 build = build.replace("-sEXPORTED_RUNTIME_METHODS=callMain,FS", "-sEXPORTED_RUNTIME_METHODS=callMain,FS,ccall")
+# The upstream recipe assumes version_tag.h already exists. A clean checkout
+# needs the root Makefile's generated version header before subdirectory builds.
+configure = "emconfigure ./configure --host=wasm32-unknown-emscripten"
+if build.count(configure) != 1:
+    raise RuntimeError("Unexpected Icarus configure recipe")
+build = build.replace(configure, configure + "\nmake version_tag.h\ntest -s version_tag.h")
 recipe.write_text(build)
