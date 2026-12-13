@@ -16,9 +16,9 @@ try{
   const errors=[];page.on("pageerror",e=>errors.push(e.message));
   await page.goto(base+"/web/");
   await page.locator("#live-panel").waitFor({state:"visible"});
-  await page.getByRole("button",{name:"SW0",exact:true}).click();
+  await page.locator("#board-switch-0").click();
   await page.waitForFunction(()=>document.querySelector("#signal-leds").textContent==="00000001");
-  await page.getByRole("button",{name:"BTN0",exact:true}).click();
+  await page.locator("#board-button-0").click();
   await page.waitForFunction(()=>document.querySelector("#signal-leds").textContent==="11111110");
   await page.locator("#live-reset").click();
   await page.waitForFunction(()=>document.querySelector("#signal-leds").textContent==="00000000");
