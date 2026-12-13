@@ -38,7 +38,7 @@ try{
   assert.equal(await page.locator("body").evaluate(el=>el.classList.contains("board-expanded")),false);
   await page.locator("#mode-workbench").click();
   assert.equal(await page.locator("#update-card").isHidden(),true);
-  await page.route("**/release.json",route=>route.fulfill({json:{version:"0.7.2",summary:"Test update"}}));
+  await page.route("**/release.json",route=>route.fulfill({json:{version:"0.7.3",summary:"Test update"}}));
   await page.evaluate(()=>window.dispatchEvent(new Event("focus")));
   await page.locator("#update-card").waitFor({state:"visible"});
   assert.equal(await page.locator("#update-title").textContent(),"BoardRun update available");
@@ -126,6 +126,7 @@ try{
   assert.equal(await page.locator("#board-switch-0").getAttribute("aria-pressed"),"true");
   await page.waitForFunction(()=>document.querySelector("#live-info").textContent.includes("circuit not simulated"),{},{timeout:45000});
   assert.equal(await page.locator("#signal-leds").textContent(),"xxxxxxxx");
+  assert.match(await page.locator("#board-connection").textContent(),/circuit not simulated/);
   assert.equal(await page.getByRole("button",{name:"SW0",exact:true}).getAttribute("aria-pressed"),"true");
   await page.locator("#board-switch-0").click();
   await page.waitForFunction(()=>document.querySelector("#board-switch-0").getAttribute("aria-disabled")==="false",{},{timeout:45000});
@@ -171,8 +172,12 @@ try{
   assert.equal(await page.locator("#board-segment-0-0").getAttribute("data-state"),"1");
   assert.equal(await page.locator("#board-segment-0-1").getAttribute("data-state"),"0");
   assert.equal(await page.locator("#board-segment-1-0").getAttribute("data-state"),"0");
-  await page.locator("#live-map").fill("{\"switches\":\"sw\",\"buttons\":\"btn\",\"clock\":\"clk\",\"leds\":\"led\",\"segments\":\"seg\",\"anodes\":\"an\"}");
-  await page.locator("#live-start").click();
+  // A saved scalar-counter configuration must recover when the full board design replaces it.
+  await page.locator("#live-map").fill(JSON.stringify({clock:"clk",buttons:"reset",leds:"count"}));
+  await page.locator("#live-reset").click();
+  await page.waitForFunction(()=>document.querySelector("#live-info").textContent.startsWith("Browser RTL"),{},{timeout:45000});
+  assert.equal(JSON.parse(await page.locator("#live-map").inputValue()).segments,"seg");
+  await page.locator("#board-connect").click();
   await page.waitForFunction(()=>document.querySelector("#live-info").textContent.startsWith("Browser RTL"),{},{timeout:45000});
   await page.locator("#board-button-0").click();
   await page.waitForFunction(()=>document.querySelector("#signal-leds").textContent==="00000000",{},{timeout:45000});
@@ -181,6 +186,7 @@ try{
   await page.locator("#board-switch-0").click();
   await page.waitForFunction(()=>document.querySelector("#signal-leds").textContent==="00000001",{},{timeout:45000});
   assert.equal(await page.locator("#signal-segments").textContent(),"11111001");
+  assert.match(await page.locator("#board-connection").textContent(),/Browser RTL/);
   assert.equal(await page.locator("#board-segment-0-0").getAttribute("data-state"),"0");
   assert.equal(await page.locator("#board-segment-0-1").getAttribute("data-state"),"1");
   // Rapid inputs must remain enabled while the previous simulation is in flight.
@@ -200,7 +206,7 @@ try{
   await page.reload();
   await page.getByText("Browser board design",{exact:true}).click();
   assert.equal(await page.locator("#live-top").inputValue(),"counter");
-  assert.match(await page.locator("#live-map").inputValue(),/"segments":"seg"/);
+  assert.equal(JSON.parse(await page.locator("#live-map").inputValue()).segments,"seg");
   await page.locator("#mode-lab").click();
   await page.reload();
   assert.equal(await page.locator("body").getAttribute("data-layout"),"lab");

@@ -84,3 +84,5 @@ body.board-expanded .signal-pane{border-left:1px solid var(--edge)}
 #toolbar-status[data-phase=error]{color:#ffb1a3;border-color:#815044}
 #toolbar-status[data-phase=busy]{color:#e5ce91;border-color:#756841}
 @media(max-width:1000px){.mobile-nav{top:var(--header-height,100px)}.app-header .layout-switch{display:none}.toolbar button{flex:1 1 auto}.toolbar button#toolbar-status{min-width:66px}}
+
+.board-connect-bar{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;padding:7px 10px;border-top:1px solid var(--edge);background:#18221a}.board-connect-bar p{flex:1 1 150px;margin:0;color:var(--muted);font:10px/1.4 ui-monospace,monospace;overflow-wrap:anywhere}.board-connect-bar .actions{gap:4px}.board-connect-bar button{font-size:10px;padding:4px 7px}#board-connect{color:var(--accent);border-color:#486348}
