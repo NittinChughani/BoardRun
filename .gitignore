@@ -5,3 +5,5 @@ build/
 *.vcd
 
 node_modules/
+
+dist/
