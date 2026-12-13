@@ -19,6 +19,12 @@ class SimulationTests(unittest.TestCase):
             simulate([ROOT / "examples/design.v", ROOT / "examples/tb.v"], "tb", output)
             self.assertTrue((output / "wave.vcd").stat().st_size > 0)
 
+    def test_switch_display_all_combinations(self):
+        with tempfile.TemporaryDirectory() as d:
+            output = pathlib.Path(d) / "out"
+            simulate([ROOT / "examples/switch_display.v", ROOT / "examples/switch_display_tb.v"], "switch_display_tb", output)
+            self.assertTrue((output / "wave.vcd").stat().st_size > 0)
+
     def test_invalid_source_fails(self):
         with tempfile.TemporaryDirectory() as d:
             source = pathlib.Path(d) / "broken.v"

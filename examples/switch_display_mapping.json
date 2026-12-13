@@ -1,0 +1,8 @@
+{
+  "switches": "switch_display_tb.sw",
+  "buttons": "switch_display_tb.btn",
+  "clock": "switch_display_tb.clk",
+  "leds": "switch_display_tb.led",
+  "segments": "switch_display_tb.seg",
+  "anodes": "switch_display_tb.an"
+}
