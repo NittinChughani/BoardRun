@@ -420,7 +420,7 @@ try{
   await page.setViewportSize({width:1280,height:800});
   await page.locator("#mode-workbench").click();
   await page.locator("#editor-code").fill(await readFile("examples/up_down_counter.v","utf8"));
-  await page.locator("#board-setup").click();
+  if(!await page.locator("#dut-settings").evaluate(e=>e.open))await page.locator("#board-setup").click();
   await page.locator("#live-top").fill("up_down_counter");
   await page.locator("#live-map").fill(JSON.stringify({switches:"sw",buttons:"btn",clock:"clk",leds:"led",segments:"seg",anodes:"an"}));
   await page.locator("#live-start").click();
