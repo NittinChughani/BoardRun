@@ -14,7 +14,7 @@ try{
   await page.goto("http://127.0.0.1:8765/web/");
   await page.locator("#board-svg").waitFor();
   assert.equal(await page.locator("#update-card").isHidden(),true);
-  await page.route("**/release.json",route=>route.fulfill({json:{version:"0.6.5",summary:"Test update"}}));
+  await page.route("**/release.json",route=>route.fulfill({json:{version:"0.6.6",summary:"Test update"}}));
   await page.evaluate(()=>window.dispatchEvent(new Event("focus")));
   await page.locator("#update-card").waitFor({state:"visible"});
   assert.equal(await page.locator("#update-title").textContent(),"BoardRun update available");
@@ -147,6 +147,24 @@ try{
   assert.equal(await page.locator("#signal-segments").textContent(),"11111001");
   assert.equal(await page.locator("#board-segment-0-0").getAttribute("data-state"),"0");
   assert.equal(await page.locator("#board-segment-0-1").getAttribute("data-state"),"1");
+  // Rapid inputs must remain enabled while the previous simulation is in flight.
+  await page.evaluate(()=>{for(const id of ["board-switch-1","board-switch-2","board-switch-0","board-switch-0","board-switch-1"]){document.getElementById(id).dispatchEvent(new MouseEvent("click",{bubbles:true}));}});
+  assert.equal(await page.locator("#board-switch-2").getAttribute("aria-pressed"),"true");
+  assert.equal(await page.locator("#board-switch-1").getAttribute("aria-pressed"),"false");
+  assert.equal(await page.locator("#board-switch-0").getAttribute("aria-disabled"),"false");
+  await page.waitForFunction(()=>document.querySelector("#live-info").textContent.startsWith("Browser RTL")&&document.querySelector("#signal-switches").textContent==="00000101",{},{timeout:45000});
+  assert.equal(await page.locator("#signal-leds").textContent(),"00000101"); // 1 + four enabled cycles
+  assert.equal(await page.locator("#signal-segments").textContent(),"10010010"); // hex 5
+  assert.match(await page.locator("#live-info").textContent(),/compiled design reused/);
+  // Rapid repeated clock clicks are not dropped.
+  await page.evaluate(()=>{for(let i=0;i<20;i++)document.getElementById("live-step").click();});
+  await page.waitForFunction(()=>document.querySelector("#live-info").textContent.startsWith("Browser RTL"),{},{timeout:45000});
+  assert.equal(await page.locator("#signal-leds").textContent(),"00001001"); // (5 + 20) mod 16
+  assert.equal(await page.locator("#signal-segments").textContent(),"10010000"); // hex 9
+  await page.reload();
+  await page.getByText("Browser board design",{exact:true}).click();
+  assert.equal(await page.locator("#live-top").inputValue(),"counter");
+  assert.match(await page.locator("#live-map").inputValue(),/"segments":"seg"/);
   await page.setViewportSize({width:390,height:844});
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   await page.locator("#board-switch-0").scrollIntoViewIfNeeded();
