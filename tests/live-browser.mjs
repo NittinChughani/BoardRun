@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import {spawn} from "node:child_process";
 import {chromium} from "playwright";
 const base="http://127.0.0.1:8766";
-const server=spawn("python3",["-m","boardrun.local_server","--port","8766"],{stdio:"ignore"});
+const server=spawn("python3",["-m","boardrun.local_server","--port","8766","--enable-editor"],{stdio:"ignore"});
 let browser;
 try{
   for(let i=0;i<100;i++){try{if((await fetch(base+"/api/live")).ok)break;}catch{}await new Promise(r=>setTimeout(r,100));}
@@ -22,6 +22,14 @@ try{
   await page.waitForFunction(()=>document.querySelector("#signal-leds").textContent==="11111110");
   await page.locator("#live-reset").click();
   await page.waitForFunction(()=>document.querySelector("#signal-leds").textContent==="00000000");
+  await page.locator("#editor-run").waitFor();
+  await page.waitForFunction(()=>!document.querySelector("#editor-run").disabled);
+  await page.locator("#editor-run").click();
+  await page.waitForFunction(()=>document.querySelector("#editor-status").textContent.startsWith("Simulation completed."));
+  await page.locator("#editor-code").fill("module bad; invalid syntax endmodule");
+  await page.locator("#editor-run").click();
+  await page.waitForFunction(()=>document.querySelector("#editor-status").textContent.startsWith("Compilation failed."));
+  assert.match(await page.locator("#editor-console").textContent(),/syntax/i);
   assert.deepEqual(errors,[]);
   console.log("Local live inputs, Icarus outputs and same-origin checks passed");
 }finally{await browser?.close();server.kill();}
