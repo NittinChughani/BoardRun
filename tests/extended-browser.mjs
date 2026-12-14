@@ -55,9 +55,9 @@ try{
   if(name==="chromium"){
    // One scheduler, more than 512 commands and a million actual clock edges.
    const result=await page.evaluate(async()=>{
-    const {persistentSession}=await import("./persistent.js?v=0.9.1");
-    const {buildWrapper}=await import("./live.js?v=0.9.1");
-    const {scanPreview}=await import("./trace.js?v=0.9.1");
+    const {persistentSession}=await import("./persistent.js?v=0.9.2");
+    const {buildWrapper}=await import("./live.js?v=0.9.2");
+    const {scanPreview}=await import("./trace.js?v=0.9.2");
     const token="a".repeat(32);
     const design={files:[{name:"divider.v",content:"module divider(input clk,input [7:0] sw,output [7:0] led); reg [20:0] n=0; always @(posedge clk) n<=n+1; assign led={6'b0,(n>=1000000),sw[0]}; endmodule"}],generation:"2012"};
     const session=persistentSession(design,buildWrapper("divider",{clock:"clk",switches:"sw",leds:"led"},null,token),token);
@@ -119,6 +119,14 @@ try{
   assert.equal(await page.locator("#workbench").isHidden(),true);
   assert.equal(await page.locator("#home-projects .project-row").count(),1);
   assert.ok(await page.evaluate(async()=>{const im=document.querySelector(".hero-figure img");await im.decode();return im.naturalWidth>0;}));
+  // The new mark has a real alpha channel, not a dark square painted behind it.
+  assert.equal(await page.evaluate(async()=>{for(const src of ["./favicon.png","./boardrun-mark.png"]){const image=new Image();image.src=src;await image.decode();const c=document.createElement("canvas");c.width=image.naturalWidth;c.height=image.naturalHeight;const ctx=c.getContext("2d");ctx.drawImage(image,0,0);if(ctx.getImageData(0,0,1,1).data[3]!==0)return false;if(!ctx.getImageData(0,0,c.width,c.height).data.some((x,i)=>i%4===3&&x>128))return false;}return true;}),true);
+  assert.equal(await page.locator(".section-index,.library-number,.motion-arrow,#workspace-version").count(),0);
+  assert.match(await page.locator(".site-footer").textContent(),/Created by Nittin Chughani/);
+  assert.doesNotMatch(await page.locator(".site-footer").textContent(),/Saved on this device|virtual clock|v0\\.9/);
+  assert.equal(await page.locator(".project-row").first().evaluate(el=>getComputedStyle(el).borderBottomWidth),"0px");
+  assert.equal(await page.locator(".hero-pulse").evaluate(el=>getComputedStyle(el).animationName),"br-signal-travel");
+
   await page.screenshot({path:"build/layout-checks/titanium-home.png",fullPage:true});
   await page.getByRole("link",{name:"Open workspace"}).click();
   await idle(page);
@@ -131,6 +139,8 @@ try{
   await page.screenshot({path:"build/layout-checks/titanium-workspace.png",fullPage:true});
   await page.locator('#site-navigation a[href="#board"]').click();
   await page.waitForURL("**/#board");
+  await wait(page,()=>document.body.dataset.page==="board");
+  assert.ok(await page.evaluate(()=>document.getAnimations().some(a=>a.id==="boardrun-route")),"Hardware route must animate");
   assert.equal(await page.locator("#hardware-pane").isVisible(),true);
   assert.equal(await page.locator("#editor-pane").isHidden(),true);
   assert.equal(await page.locator("#analysis-pane").isHidden(),true);
@@ -140,6 +150,7 @@ try{
   await page.screenshot({path:"build/layout-checks/titanium-hardware.png",fullPage:true});
   await page.locator('#site-navigation a[href="#waveforms"]').click();
   await page.waitForURL("**/#waveforms");
+  await wait(page,()=>document.body.dataset.page==="waveforms");
   assert.equal(await page.locator("#analysis-pane").isVisible(),true);
   assert.equal(await page.locator("#hardware-pane").isHidden(),true);
   assert.equal(await page.locator("#console-pane").isVisible(),true);

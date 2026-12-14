@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="web/boardrun-mark.svg" alt="BoardRun logo" width="128">
+  <img src="web/boardrun-mark.png" alt="BoardRun logo" width="128">
 </p>
 
 <h1 align="center">BoardRun</h1>
@@ -8,7 +8,11 @@
 
 BoardRun is a browser-based FPGA laboratory inspired by the Digilent Nexys2. Write and simulate Verilog, interact with virtual hardware, and inspect digital signals without a physical FPGA.
 
-[**Open BoardRun**](https://nittinchughani.github.io/BoardRun/) · [Virtual board preview](docs/assets/nexys2-board.svg) · [Report an issue](https://github.com/NittinChughani/BoardRun/issues)
+[**Open BoardRun**](https://nittinchughani.github.io/BoardRun/) · [Report an issue](https://github.com/NittinChughani/BoardRun/issues)
+
+<p align="center">
+  <img src="docs/assets/nexys2-board.svg" alt="BoardRun virtual Nexys2 FPGA board" width="420">
+</p>
 
 ## Features
 
