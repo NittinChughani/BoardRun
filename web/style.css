@@ -223,11 +223,11 @@ button:not(:disabled):active,.upload:active{filter:brightness(.92)}
 .update-card:not([hidden]){animation:br-reveal 260ms var(--motion-ease)}
 details[open]>:not(summary){animation:br-reveal var(--motion-duration) var(--motion-ease)}
 .file-list button[aria-pressed=true],.open-tabs button[aria-pressed=true]{animation:br-reveal 160ms var(--motion-ease)}
-#live-panel .input-group button[aria-pressed=true]{animation:br-confirm 260ms var(--motion-ease)}
-.board-input[data-state="1"] .board-hit{animation:br-input-confirm 240ms ease-out}
+
+/* Keep hit targets stationary; only animate the movable control surface. */
 #signals dd{border-radius:3px}
 #editor-code:focus{caret-color:#e7e7e9}
-/* Do not animate panel dimensions, switch positions, output fills or waveform values. */
+/* Reduced motion keeps exact control states without decorative transitions. */
 @media(prefers-reduced-motion:reduce){
  *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
  #editor-run:hover:not(:disabled)>span{transform:none}
@@ -478,11 +478,15 @@ body,.app-header,#product-pages{width:100%;min-width:0;max-width:100%}
 }
 
 /* Titanium polish: editorial spacing, not a table grid. */
-.project-table,.project-row,.library-row,.product-section,.doc-layout nav,.doc-layout article section{border:0}
+.doc-layout nav,.doc-layout article section{border:0}
+.product-section{border-top:1px solid #36363b}
+.project-table{border-top:1px solid #303035}
+.project-row,.library-row{border-bottom:1px solid #303035}
+.project-row:last-child,.library-row:last-child{border-bottom:0}
 .project-row,.table-label{grid-template-columns:minmax(0,1fr) minmax(90px,180px);padding-inline:10px}
 .project-row span:nth-child(2){text-align:right;font-size:12px}
 .table-label span:last-child{text-align:right}
-.project-row{border-radius:6px;margin-block:3px}
+.project-row{border-radius:0;margin-block:0}
 .library-row{grid-template-columns:minmax(0,1fr) auto;gap:20px;padding:18px 0}
 .product-section{padding:34px 0}
 .hero-figure figcaption{justify-content:center}
@@ -506,3 +510,19 @@ body,.app-header,#product-pages{width:100%;min-width:0;max-width:100%}
  @keyframes br-board-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
  @keyframes br-board-glow{0%,100%{opacity:.6;transform:scale(.94)}50%{opacity:1;transform:scale(1.04)}}
 }
+
+/* Physical input motion uses stable SVG geometry and a fixed hit target. */
+.board-hit{pointer-events:all}
+.board-lever,.board-cap{pointer-events:none}
+.board-input:not([aria-disabled=true]):hover .board-hit{stroke:#c9d0ca;stroke-width:1.1;stroke-dasharray:none}
+.board-input:focus-visible .board-hit{stroke:var(--accent);stroke-width:2}
+#live-panel .input-group button{transform:translateY(0)}
+#live-panel .input-group button[aria-pressed=true]{box-shadow:inset 0 2px 4px #0003;transform:translateY(1px)}
+@media(prefers-reduced-motion:no-preference){
+ .board-lever{transition:y 170ms cubic-bezier(.22,1,.36,1),fill 120ms ease-out}
+ .board-cap{transition:r 130ms cubic-bezier(.22,1,.36,1),fill 140ms ease-out}
+ #board-svg [id^="board-led-"],#board-svg [id^="board-segment-"]{transition:fill 80ms linear}
+ #board-svg [data-state="x"],#board-svg [data-state="z"]{transition:none}
+ #live-panel .input-group button{transition:transform 140ms var(--motion-ease),background-color 140ms ease,color 140ms ease,border-color 140ms ease,box-shadow 140ms ease}
+}
+@media(prefers-reduced-motion:reduce){.board-lever,.board-cap{transition:none!important}}

@@ -128,7 +128,7 @@ export async function setupLive({load,fail,stop,clearLive,getProject,setBoardEna
  document.addEventListener("visibilitychange",()=>{if(document.hidden){pauseClock();update();}});
  const inputs=[];
  function group(id,count,kind){
-  for(let i=0;i<count;i++){const b=document.createElement("button");b.type="button";b.textContent=(kind==="switches"?"SW":"BTN")+i;b.setAttribute("aria-pressed","false");bindBoardInput(b,kind,pressed=>toggle(kind,i,pressed));$(id).append(b);inputs.push({b,i,kind});}
+  for(let i=0;i<count;i++){const b=document.createElement("button");b.type="button";b.textContent=(kind==="switches"?"SW":"BTN")+i;b.setAttribute("aria-pressed","false");bindBoardInput(b,kind,pressed=>toggle(kind,i,pressed),()=>latch.checked);$(id).append(b);inputs.push({b,i,kind});}
  }
  group("live-switches",8,"switches");group("live-buttons",4,"buttons");
  const clock=$("live-step"),reset=$("live-reset"),start=$("live-start"),connect=$("board-connect");
@@ -137,7 +137,7 @@ export async function setupLive({load,fail,stop,clearLive,getProject,setBoardEna
  boardInfo.textContent=info.textContent;
  const active=()=>busy||pending.length>0;
  function update(){
-  for(const {b,i,kind} of inputs){b.disabled=editorBusy;b.setAttribute("aria-pressed",String(Boolean((kind==="switches"?sw:btn)&(1<<i))));}
+  for(const {b,i,kind} of inputs){if(b.disabled!==editorBusy)b.disabled=editorBusy;const pressed=String(Boolean((kind==="switches"?sw:btn)&(1<<i)));if(b.getAttribute("aria-pressed")!==pressed)b.setAttribute("aria-pressed",pressed);}
   for(const option of speed.options)if(Number(option.value)>64)option.disabled=!isPersistent();if(speed.selectedOptions[0]?.disabled)speed.value="1";
   clock.disabled=editorBusy||autoClock;runClock.disabled=editorBusy;reset.disabled=start.disabled=connect.disabled=editorBusy||active();
   showInputs(sw.toString(2).padStart(8,"0"),btn.toString(2).padStart(4,"0"));
@@ -236,7 +236,9 @@ export async function setupLive({load,fail,stop,clearLive,getProject,setBoardEna
   if(next===held)return;
   held=next;enqueue(sw,held);
  }
- latch.onchange=()=>{held=0;if(!editorBusy&&btn!==0)enqueue(sw,0);};
+ function updateButtonMode(){$("button-mode-hint").textContent=latch.checked?"Click BTN to toggle on or off":"Hold BTN to press";}
+ latch.onchange=()=>{held=0;updateButtonMode();if(!editorBusy&&btn!==0)enqueue(sw,0);};
+ updateButtonMode();
  clock.onclick=()=>enqueue(sw,latch.checked?btn:held,false,false,1);
  runClock.onclick=()=>{if(autoClock){pauseClock();update();return;}stop();autoClock=true;runClock.setAttribute("aria-pressed","true");runClock.textContent="Pause clock";update();scheduleClock();};
  reset.onclick=()=>{pauseClock();held=0;enqueue(0,0,true);};

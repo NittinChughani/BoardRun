@@ -1,7 +1,7 @@
 import {bit,digitState,unknown} from "./trace.js";
 // Shared ideal contact model for SVG and accessible controls.
-// Real buttons are active high while held; keyboard and pointer release are independent.
-export function bindBoardInput(el,kind,send){
+// Buttons latch on activation or use physical momentary contact behavior.
+export function bindBoardInput(el,kind,send,isLatched=()=>false){
  const enabled=()=>!el.disabled&&el.getAttribute("aria-disabled")!=="true";
  if(kind==="switches"){
   el.addEventListener("click",()=>{if(enabled())send();});
@@ -12,19 +12,20 @@ export function bindBoardInput(el,kind,send){
  let source=null;
  const begin=id=>{if(source!==null||!enabled())return;source=id;send(true);};
  const end=id=>{if(source===null||(id!==undefined&&source!==id))return;source=null;send(false);};
- el.addEventListener("pointerdown",e=>{if(e.button!==0||!enabled())return;e.preventDefault();el.focus({preventScroll:true});begin(e.pointerId);try{el.setPointerCapture(e.pointerId);}catch{}});
+ el.addEventListener("pointerdown",e=>{if(e.button!==0||!enabled()||isLatched())return;e.preventDefault();el.focus({preventScroll:true});begin(e.pointerId);try{el.setPointerCapture(e.pointerId);}catch{}});
  for(const name of ["pointerup","pointercancel","lostpointercapture"])el.addEventListener(name,e=>end(e.pointerId));
- el.addEventListener("keydown",e=>{if(e.key===" "||e.key==="Enter"){e.preventDefault();if(!e.repeat)begin("key");}});
+ for(const name of ["pointerup","pointercancel"])window.addEventListener(name,e=>end(e.pointerId));
+ el.addEventListener("keydown",e=>{if(e.key===" "||e.key==="Enter"){e.preventDefault();if(e.repeat||!enabled())return;if(isLatched())send(true);else begin("key");}});
  el.addEventListener("keyup",e=>{if(e.key===" "||e.key==="Enter"){e.preventDefault();end("key");}});
  el.addEventListener("blur",()=>end("key"));
  window.addEventListener("blur",()=>end());
  document.addEventListener("visibilitychange",()=>{if(document.hidden)end();});
  // Assistive-technology or scripted activation without a physical hold is a short pulse.
- el.addEventListener("click",e=>{if(e.detail===0&&source===null&&enabled()){send(true);send(false);}});
+ el.addEventListener("click",e=>{if(!enabled()||source!==null)return;if(isLatched()){send(true);return;}if(e.detail===0){send(true);send(false);}});
 }
 
 // Fixed overhead illustration, matching the reference layout. No WebGL or camera.
-export function createBoard(host,onToggle){
+export function createBoard(host,onToggle,isLatched=()=>false){
  const NS="http://www.w3.org/2000/svg";
  const svg=document.createElementNS(NS,"svg");svg.setAttribute("viewBox","0 0 472 325");svg.setAttribute("role","group");svg.setAttribute("aria-label","Nexys2 fixed board, switches and pushbuttons");svg.id="board-svg";
  const make=(name,attrs={},parent=svg)=>{const el=document.createElementNS(NS,name);for(const [key,value] of Object.entries(attrs))el.setAttribute(key,String(value));parent.append(el);return el;};
@@ -52,21 +53,26 @@ export function createBoard(host,onToggle){
  const displayStatus=text(126,111,"DISPLAY X / Z",6);displayStatus.id="board-display-status";displayStatus.setAttribute("fill","#dca950");
  function control(kind,i,x,y,w,h){const g=make("g",{id:"board-"+(kind==="switches"?"switch":"button")+"-"+i,role:"button",tabindex:0,"aria-label":"Board "+(kind==="switches"?"SW":"BTN")+i,"aria-pressed":"false","aria-disabled":"true",class:"board-input"},svg);
   const title=make("title",{},g);title.textContent=(kind==="switches"?"Switch ":"Pushbutton ")+i;
-  rect(x-3,y-3,w+6,h+15,"transparent",g,{class:"board-hit",rx:2});
-  bindBoardInput(g,kind,pressed=>onToggle(kind,i,pressed));return g;}
+  // Explicit SVG hit testing, independent of alpha and animated surface geometry.
+  rect(x-3,y-3,w+6,h+15,"#000",g,{class:"board-hit",rx:2,"fill-opacity":0,"pointer-events":"all"});
+  bindBoardInput(g,kind,pressed=>onToggle(kind,i,pressed),isLatched);return g;}
  for(let i=0;i<8;i++){const x=392-i*28;
   lights[i]=rect(x-7,240,14,10,"#35483c",svg,{id:"board-led-"+i,rx:.5});text(x,236,"LD"+i,5);
-  const g=control("switches",i,x-10,265,20,33);rect(x-10,265,20,33,"#2b3734",g,{rx:1});rect(x-6,269,12,24,"#46524d",g,{rx:1});const lever=rect(x-4,271,8,12,"#e1e8de",g,{rx:1,class:"board-lever"});text(x,307,"SW"+i,6,g);switches[i]={g,lever};
+  const g=control("switches",i,x-10,265,20,33);rect(x-10,265,20,33,"#2b3734",g,{rx:1});rect(x-6,269,12,24,"#46524d",g,{rx:1});const lever=rect(x-4,283,8,12,"#e1e8de",g,{rx:1,class:"board-lever"});text(x,307,"SW"+i,6,g);switches[i]={g,lever};
  }
- for(let i=0;i<4;i++){const x=54+i*31,g=control("buttons",i,x-11,267,22,22);rect(x-11,267,22,22,"#56615c",g,{rx:1});const cap=circle(x,278,7.5,"#293330",g,{stroke:"#252d2a","stroke-width":1});text(x,300,"BTN"+i,6,g);buttons[i]={g,cap};}
+ for(let i=0;i<4;i++){const x=54+i*31,g=control("buttons",i,x-11,267,22,22);rect(x-11,267,22,22,"#56615c",g,{rx:1});const cap=circle(x,278,7.5,"#293330",g,{stroke:"#252d2a","stroke-width":1,class:"board-cap"});text(x,300,"BTN"+i,6,g);buttons[i]={g,cap};}
  const clock=rect(330,206,8,8,"#35483c",svg,{id:"board-clock",rx:.7});
  const colors={"0":"#35483c","1":"#c7fa79",x:"#dca950",z:"#82b4ed"};
- function fill(el,value,on=colors["1"],off=colors["0"]){el.setAttribute("fill",value==="1"?on:value==="0"?off:colors[value]);el.dataset.state=value;}
+ function attr(el,key,value){if(el.getAttribute(key)!==String(value))el.setAttribute(key,String(value));}
+ function fill(el,value,on=colors["1"],off=colors["0"],unknownColor=null){attr(el,"fill",value==="1"?on:value==="0"?off:unknownColor||colors[value]);attr(el,"data-state",value);}
+ function inputState(g,v){attr(g,"data-state",v);attr(g,"aria-pressed",v==="1");}
+ let lastSw=null,lastBtn=null;
  function applyInputs(sw,btn){
-  for(let i=0;i<8;i++){const v=bit(sw,i),{g,lever}=switches[i];g.dataset.state=v;g.setAttribute("aria-pressed",String(v==="1"));lever.setAttribute("y",v==="1"?268:283);fill(lever,v,"#c7fa79","#e1e8de");}
-  for(let i=0;i<4;i++){const v=bit(btn,i),{g,cap}=buttons[i];g.dataset.state=v;g.setAttribute("aria-pressed",String(v==="1"));fill(cap,v,"#a6dc68","#293330");}
+  if(sw!==lastSw){for(let i=0;i<8;i++){const v=bit(sw,i),{g,lever}=switches[i];inputState(g,v);attr(lever,"y",v==="1"?268:283);fill(lever,v,"#c7fa79","#e1e8de");}lastSw=sw;}
+  if(btn!==lastBtn){for(let i=0;i<4;i++){const v=bit(btn,i),{g,cap}=buttons[i];inputState(g,v);attr(cap,"r",v==="1"?6.2:7.5);fill(cap,v,"#a6dc68","#293330");}lastBtn=btn;}
  }
- function apply(s,scan=null){svg.dataset.displayMode=scan?"scan":"instant";for(let i=0;i<8;i++)fill(lights[i],bit(s.leds,i));let uncertain=false;for(let i=0;i<4;i++)for(let j=0;j<8;j++){const v=scan?(scan[i]?digitState({anodes:["1110","1101","1011","0111"][i],segments:scan[i]},i,j):"0"):digitState(s,i,j),el=digits[i][j];fill(el,v,"#ff583f","#3c4843");if(v==="x"||v==="z"){uncertain=true;el.setAttribute("fill","#3c4843");}}displayStatus.textContent=uncertain?"DISPLAY X / Z":scan?"SCAN PREVIEW":"";displayStatus.setAttribute("fill",uncertain?"#dca950":"#d9e3cc");displayStatus.setAttribute("visibility",uncertain||scan?"visible":"hidden");fill(clock,s.clock);}
- function setEnabled(enabled){for(const {g} of [...switches,...buttons])g.setAttribute("aria-disabled",String(!enabled));svg.setAttribute("aria-busy",String(!enabled));}
+ function apply(s,scan=null){attr(svg,"data-display-mode",scan?"scan":"instant");for(let i=0;i<8;i++)fill(lights[i],bit(s.leds,i));let uncertain=false;for(let i=0;i<4;i++)for(let j=0;j<8;j++){const v=scan?(scan[i]?digitState({anodes:["1110","1101","1011","0111"][i],segments:scan[i]},i,j):"0"):digitState(s,i,j),el=digits[i][j];fill(el,v,"#ff583f","#3c4843","#3c4843");if(v==="x"||v==="z")uncertain=true;}const label=uncertain?"DISPLAY X / Z":scan?"SCAN PREVIEW":"";if(displayStatus.textContent!==label)displayStatus.textContent=label;attr(displayStatus,"fill",uncertain?"#dca950":"#d9e3cc");attr(displayStatus,"visibility",uncertain||scan?"visible":"hidden");fill(clock,s.clock);}
+ let wasEnabled=null;
+ function setEnabled(enabled){if(wasEnabled===enabled)return;wasEnabled=enabled;for(const {g} of [...switches,...buttons])attr(g,"aria-disabled",!enabled);attr(svg,"aria-busy",!enabled);}
  host.replaceChildren(svg);apply(unknown());applyInputs("00000000","0000");return {apply,applyInputs,setEnabled};
 }

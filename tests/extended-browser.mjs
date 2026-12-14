@@ -48,6 +48,17 @@ try{
   assert.match(await page.locator("#live-info").textContent(),/persistent state/);
   await page.locator("#board-switch-0").click();
   await wait(page,()=>document.querySelector("#signal-segments").textContent==="11111001");
+  assert.equal(await page.locator("#button-latch").isChecked(),true);
+  for(let i=0;i<4;i++){
+   const b=page.locator("#board-button-"+i),v=(1<<i).toString(2).padStart(4,"0");
+   await b.click();await wait(page,expected=>document.querySelector("#signal-buttons").textContent===expected, v);
+   assert.equal(await b.getAttribute("aria-pressed"),"true");
+   // The real SVG hit area must still receive pointer events after its cap moves.
+   assert.equal(await b.evaluate(el=>{const hit=el.querySelector(".board-hit"),r=hit.getBoundingClientRect();return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));}),true);
+   await b.click();await wait(page,()=>document.querySelector("#signal-buttons").textContent==="0000");
+   assert.equal(await b.getAttribute("aria-pressed"),"false");
+  }
+  await page.locator("#button-latch").uncheck();
   await page.locator("#board-button-0").focus();await page.keyboard.down("Space");
   await wait(page,()=>document.querySelector("#signal-buttons").textContent==="0001"&&document.querySelector("#signal-segments").textContent==="11000000");
   await page.keyboard.up("Space");
@@ -55,9 +66,9 @@ try{
   if(name==="chromium"){
    // One scheduler, more than 512 commands and a million actual clock edges.
    const result=await page.evaluate(async()=>{
-    const {persistentSession}=await import("./persistent.js?v=0.9.2");
-    const {buildWrapper}=await import("./live.js?v=0.9.2");
-    const {scanPreview}=await import("./trace.js?v=0.9.2");
+    const {persistentSession}=await import("./persistent.js?v=0.9.3");
+    const {buildWrapper}=await import("./live.js?v=0.9.3");
+    const {scanPreview}=await import("./trace.js?v=0.9.3");
     const token="a".repeat(32);
     const design={files:[{name:"divider.v",content:"module divider(input clk,input [7:0] sw,output [7:0] led); reg [20:0] n=0; always @(posedge clk) n<=n+1; assign led={6'b0,(n>=1000000),sw[0]}; endmodule"}],generation:"2012"};
     const session=persistentSession(design,buildWrapper("divider",{clock:"clk",switches:"sw",leds:"led"},null,token),token);
@@ -120,6 +131,8 @@ try{
   assert.equal(await page.locator("#home-projects .project-row").count(),1);
   assert.equal(await page.locator("#home-projects .project-row > span").count(),2);
   assert.equal(await page.locator("#home-projects .project-row").evaluate(e=>getComputedStyle(e).borderBottomWidth),"0px");
+  assert.deepEqual(await page.locator("#page-home .product-section").evaluateAll(es=>es.map(e=>getComputedStyle(e).borderTopWidth)),["1px","1px"]);
+  assert.equal(await page.locator("#home-projects").evaluate(e=>getComputedStyle(e).borderTopWidth),"1px");
   assert.ok(await page.evaluate(async()=>{const im=document.querySelector(".hero-figure img");await im.decode();return im.naturalWidth>0;}));
   await page.screenshot({path:"build/layout-checks/titanium-home.png",fullPage:true});
   await page.getByRole("link",{name:"Open workspace"}).click();

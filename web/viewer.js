@@ -14,7 +14,7 @@ function setLoading(reason,value){
  if(value)loadingReasons.add(reason);else loadingReasons.delete(reason);
  const compile=loadingReasons.has("compile")||loadingReasons.has("boot"),results=compile||loadingReasons.has("live")||loadingReasons.has("trace");
  for(const [id,busy,content] of [["console-loading",compile,"editor-console"],["wave-loading",results,"wave-canvas"],["signals",results,"signals"],["trace-loading",results,"trace-loading"]]){
-  $(id).dataset.loading=String(busy);$(content).setAttribute("aria-busy",String(busy));
+  const state=String(busy);if($(id).dataset.loading!==state)$(id).dataset.loading=state;if($(content).getAttribute("aria-busy")!==state)$(content).setAttribute("aria-busy",state);
  }
 }
 const signalMotion=new WeakMap(),activeSignalMotion=new Set(),reduced=matchMedia("(prefers-reduced-motion: reduce)");
@@ -23,7 +23,7 @@ function showSignal(k,value){const el=$("signal-"+k);if(el.textContent===value)r
 const labels={switches:"Switches · SW7–0",buttons:"Buttons · BTN3–0",leds:"LEDs · LD7–0",segments:"Segments · DP–A",anodes:"Anodes · AN3–0",clock:"Clock"};
 $("signals").replaceChildren();
 for(const k of Object.keys(PORTS)){const dt=document.createElement("dt"),dd=document.createElement("dd");dt.textContent=labels[k];dd.id="signal-"+k;dd.textContent=unknown()[k];$("signals").append(dt,dd);}
-board=createBoard(host,(kind,i,pressed)=>liveControls?.toggle(kind,i,pressed));
+board=createBoard(host,(kind,i,pressed)=>liveControls?.toggle(kind,i,pressed),()=> $("button-latch").checked);
 function stop(){if(timer!==null){clearInterval(timer);timer=null;}$("play").textContent="Play";}
 $("export-vcd").onclick=()=>{if(!trace)return;try{const data=exportVCD(trace,internalSignals),url=URL.createObjectURL(new Blob([data],{type:"text/plain"})),a=document.createElement("a");a.href=url;a.download="boardrun-wave.vcd";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}catch(e){status.textContent=e.message;}};
 function updatePlayback(){$("export-vcd").disabled=!trace||playbackBusy;for(const id of ["scrub","play","prev","next"])$(id).disabled=playbackBusy||!trace||(id==="prev"&&index===0)||(id==="next"&&index===trace.frames.length-1);$("demo").disabled=$("file").disabled=playbackBusy;}

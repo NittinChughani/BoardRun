@@ -27,7 +27,7 @@ BoardRun is a browser-based FPGA laboratory inspired by the Digilent Nexys2. Wri
 
 BoardRun compiles HDL and displays the actual simulation results. **Compile & run** executes a testbench and displays recorded waveforms; **Detect & connect** maps a circuit's inputs and outputs to the virtual board for interactive testing. Switches and buttons change input levels independently of the clock. The published app retains the RTL scheduler between commands; fast clock batches advance actual HDL without replaying previous input history. The board renders the resulting signals rather than calculating its own circuit outputs.
 
-Try the built-in **Switch display** example: turn on SW0 and SW1 to display hexadecimal 3. Add SW4 and hold BTN0 to display 1 from the upper four bits. Release BTN0 to return to 3.
+Try the built-in **Switch display** example: turn on SW0 and SW1 to display hexadecimal 3. Add SW4 and click BTN0 to display 1 from the upper four bits. Click again to return to 3. Uncheck **Latch buttons** for physical press-and-hold operation.
 
 ## Run locally
 

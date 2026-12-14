@@ -36,11 +36,11 @@ It is designed for digital logic laboratory exercises, combinational circuits, f
 1. Open the [live application](https://nittinchughani.github.io/BoardRun/).
 2. The untouched starter project automatically connects when its standard board mapping is selected.
 3. Turn SW0 and SW1 on. The rightmost display shows **3**.
-4. Turn SW4 on, then hold BTN0. The display shows **1**, the upper four switch bits. Release BTN0 to return to **3**.
+4. Turn SW4 on, then click BTN0. The display shows **1**, the upper four switch bits. Click BTN0 again to return to **3**.
 5. Choose **Compile & run** to execute the testbench and inspect its recorded waveforms.
 6. Edit or import HDL to experiment with a different circuit. Set the correct simulation top and DUT mapping.
 
-The starter circuit inverts its LEDs while BTN0 is held. For a direct switch-to-LED demonstration without inversion, select **Switch display** from Examples. Loading an example replaces the workspace after confirmation, so download existing HDL first.
+The starter circuit inverts its LEDs while BTN0 is on. For a direct switch-to-LED demonstration without inversion, select **Switch display** from Examples. Loading an example replaces the workspace after confirmation, so download existing HDL first.
 
 ## How BoardRun works
 
@@ -88,7 +88,7 @@ The live engine generates an HDL wrapper around the DUT. The wrapper exposes the
 
 For each interaction:
 
-- A switch changes a maintained binary input. A momentary button generates a high level while held and a low level on release.
+- A switch changes a maintained binary input. A latched button toggles between maintained high and low levels. In momentary mode, it is high only while held.
 - The event is queued. Physical control positions respond immediately, while simulated outputs reflect completed execution.
 - The published persistent worker compiles once and resumes the same scheduler. In the optional replay fallback, the cached compiled VVP program is reused while a fresh runtime replays the ordered history from the beginning.
 - The resulting waveform is parsed, and the board is updated with the last completed signal state.
@@ -106,13 +106,13 @@ The virtual board is based on the Nexys2's digital I/O conventions.
 | Board signal | Width | Direction (DUT) | Behavior |
 | :--- | ---: | :--- | :--- |
 | `switches` / SW7–SW0 | 8 | Input | Maintained binary levels |
-| `buttons` / BTN3–BTN0 | 4 | Input | Active-high momentary inputs |
+| `buttons` / BTN3–BTN0 | 4 | Input | Active-high inputs, latch or momentary mode |
 | `clock` | 1 | Input | Independent virtual clock |
 | `leds` / LD7–LD0 | 8 | Output | Active high |
 | `segments` / DP–A | 8 | Output | Active-low shared segment lines |
 | `anodes` / AN3–AN0 | 4 | Output | Active-low digit enables |
 
-Buttons can also be latched for debugging, using the explicit Latch buttons option. This is an inspection convenience, not physical pushbutton behavior.
+The default **Latch buttons** mode keeps a clicked BTN on until clicked again. Uncheck the option for physical momentary pushbutton behavior. Latching is an inspection convenience, not physical hardware behavior.
 
 The four seven-segment digits share segment lines. An individual segment is lit when both its segment line and its digit enable are low. For example, `an = 4'b1110` enables the rightmost digit, and `seg = 8'hB0` represents hexadecimal 3 in the standard DP–A order. Recognized seven-bit segment buses leave the decimal point off.
 
@@ -176,7 +176,7 @@ The trace parser preserves the VCD timescale and four-state logic (0, 1, X, Z). 
 | Counter display | [RTL](../examples/counter_display.v) · [Testbench](../examples/counter_display_tb.v) | SW0 enables counting; BTN0 resets. |
 | Up/down counter | [RTL](../examples/up_down_counter.v) · [Testbench](../examples/up_down_counter_tb.v) | SW0 selects direction; BTN0 resets; count changes on clock edges. |
 
-For the counter examples, use the corresponding mapping JSON and select the correct testbench top and DUT. BTN0 reset is momentary unless explicitly latched.
+For the counter examples, use the corresponding mapping JSON and select the correct testbench top and DUT. BTN0 reset stays asserted in latch mode until clicked again; uncheck Latch buttons for momentary reset.
 
 ## Run locally
 
