@@ -453,3 +453,10 @@ body[data-page=board] .viewhead{padding:12px 20px}
 body[data-page=board] #scene{min-height:clamp(240px,45vh,600px)}
 body[data-page=board] .board-connect-bar{padding:14px 20px}
 @media(max-width:660px){body[data-page=board] #hardware-pane{grid-template-rows:auto auto auto}body[data-page=board] #scene{min-height:0}.app-header .brand-group{flex-shrink:0}.app-header .toolbar{min-width:0}}
+
+/* Documentation must fit even a 320px viewport. Keep long terminal
+   commands inside their column, without hiding page-level overflow. */
+.doc-layout,.doc-layout article,.doc-layout article section,.doc-layout nav{min-width:0;max-width:100%}
+.doc-layout article{overflow-wrap:anywhere}
+.doc-layout pre{box-sizing:border-box;min-width:0;max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;overflow-x:auto}
+@media(max-width:660px){.doc-layout{grid-template-columns:minmax(0,1fr)}.doc-layout nav a{min-width:0;overflow-wrap:anywhere}}
