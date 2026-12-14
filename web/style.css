@@ -512,17 +512,15 @@ body,.app-header,#product-pages{width:100%;min-width:0;max-width:100%}
 }
 
 /* Physical input motion uses stable SVG geometry and a fixed hit target. */
-.board-lever{transform:translateY(0);pointer-events:none}
-.board-input[data-state="1"] .board-lever{transform:translateY(-15px)}
-.board-cap{transform-box:fill-box;transform-origin:center;pointer-events:none}
-.board-input[data-state="1"] .board-cap{transform:scale(.83)}
+.board-hit{pointer-events:all}
+.board-lever,.board-cap{pointer-events:none}
 .board-input:not([aria-disabled=true]):hover .board-hit{stroke:#c9d0ca;stroke-width:1.1;stroke-dasharray:none}
 .board-input:focus-visible .board-hit{stroke:var(--accent);stroke-width:2}
 #live-panel .input-group button{transform:translateY(0)}
 #live-panel .input-group button[aria-pressed=true]{box-shadow:inset 0 2px 4px #0003;transform:translateY(1px)}
 @media(prefers-reduced-motion:no-preference){
- .board-lever{transition:transform 170ms cubic-bezier(.22,1,.36,1),fill 120ms ease-out}
- .board-cap{transition:transform 130ms cubic-bezier(.22,1,.36,1),fill 140ms ease-out}
+ .board-lever{transition:y 170ms cubic-bezier(.22,1,.36,1),fill 120ms ease-out}
+ .board-cap{transition:r 130ms cubic-bezier(.22,1,.36,1),fill 140ms ease-out}
  #board-svg [id^="board-led-"],#board-svg [id^="board-segment-"]{transition:fill 80ms linear}
  #board-svg [data-state="x"],#board-svg [data-state="z"]{transition:none}
  #live-panel .input-group button{transition:transform 140ms var(--motion-ease),background-color 140ms ease,color 140ms ease,border-color 140ms ease,box-shadow 140ms ease}
