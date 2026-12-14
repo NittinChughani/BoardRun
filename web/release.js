@@ -1,1 +1,1 @@
-export const RELEASE={"version":"0.8.5","summary":"Introduce BoardRun's custom identity and simplify local setup documentation."};
+export const RELEASE={"version":"0.9.0","summary":"Persistent browser RTL, accelerated clock batches and expanded FPGA workspace."};

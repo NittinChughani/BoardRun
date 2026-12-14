@@ -1,8 +1,9 @@
-import {cp,mkdir,rm,writeFile,readFile,readdir} from "node:fs/promises";
+import {cp,mkdir,rm,writeFile,readFile,readdir,access} from "node:fs/promises";
 await import("./fetch-engine.mjs");
 await rm("dist",{recursive:true,force:true});
 await mkdir("dist/build/board",{recursive:true});
 await cp("web","dist/web",{recursive:true});
+try{await access("build/persistent-engine/ready.json");await cp("build/persistent-engine","dist/web/persistent-engine",{recursive:true});}catch(e){if(process.argv.includes("--require-persistent"))throw Error("Verified persistent engine is required: "+e.message);console.warn("Persistent runtime not built; local browser uses bounded replay.");}
 // Version all first-party assets, including nested module imports and the worker.
 // Engine binaries are separately pinned and do not change with each UI release.
 const {version}=JSON.parse(await readFile("web/release.json","utf8"));

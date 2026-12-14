@@ -14,7 +14,7 @@ jobs:
       - run: docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --pids-limit 64 --memory 256m --cpus 1 --tmpfs /tmp:rw,nosuid,nodev,size=64m boardrun-local --top tb --output /tmp/demo /app/examples/design.v /app/examples/tb.v
   browser:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -25,7 +25,18 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: python3 -m boardrun.simulate --top nexys2_tb --output build/board examples/nexys2_demo.v examples/nexys2_tb.v
       - run: python3 -m boardrun.playback build/board/wave.vcd --mapping examples/nexys2_mapping.json --output build/board/playback.json
-      - run: npm run build:pages
+      - uses: actions/cache@v4
+        id: runtime
+        with:
+          path: build/persistent-engine
+          key: persistent-ubuntu24-${{ hashFiles('scripts/build-persistent.sh', 'scripts/patch-persistent.py') }}
+      - if: steps.runtime.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get install -y git make autoconf gperf bison flex python3
+          bash scripts/build-persistent.sh
+      - run: timeout 120s node tests/persistent-runtime.mjs
+      - run: printf '{"protocol":1}\n' > build/persistent-engine/ready.json
+      - run: npm run build:pages -- --require-persistent
       - run: npm run test:browser
       - uses: actions/upload-artifact@v4
         if: always()

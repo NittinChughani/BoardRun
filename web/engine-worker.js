@@ -11,7 +11,7 @@ self.onmessage=async({data:p})=>{
   const names=new Set();let size=0;
   for(const f of p.files){if(!nameOK(f.name)||typeof f.content!=="string"||names.has(f.name.toLowerCase())||f.content.length>65536)throw Error("Invalid or duplicate HDL file");names.add(f.name.toLowerCase());size+=f.content.length;}
   if(size>262144)throw Error("Project exceeds 256 KiB");
-  const vvpFactory=(await import("./engine/vvp.js")).default;
+  const vvpFactory=p.compileOnly===true?null:(await import("./engine/vvp.js")).default;
   const pre=collector(4*1024*1024),errors=collector(65536),logs=collector(65536);
   if(p.stimulus!==undefined&&(p.top!=="boardrun_live_wrapper"||typeof p.stimulus!=="string"||!/^(?:[0-9a-f]{8}\n){513}$/.test(p.stimulus)))throw Error("Invalid live stimulus");
   let program;
@@ -34,6 +34,7 @@ self.onmessage=async({data:p})=>{
   compileLog=compileLog.replace(/^error: Failed to open [\x27"]system\.vpi[\x27"] because:[ \t]*\r?\n[ \t]*:[ \t]*dynamic linking not enabled[ \t]*(?:\r?\n|$)/gm,"Note: browser engine uses built-in system tasks; native VPI dynamic linking is unavailable.\n");
   try{program=ivl.FS.readFile("/out.vvp");}catch{throw Error("Compilation produced no executable");}
   }
+  if(p.compileOnly===true){if(p.top!=="boardrun_live_wrapper"||!program.length||program.length>8*1024*1024)throw Error("Invalid persistent executable");self.postMessage({ok:true,stage,compileLog,compiledProgram:program});return;}
   stage="run";const vvp=await vvpFactory({print:logs.push,printErr:logs.push});
   vvp.FS.writeFile("/sim.vvp",program);for(const f of p.files)vvp.FS.writeFile("/"+f.name,f.content);
   if(p.stimulus!==undefined)vvp.FS.writeFile("/boardrun_stimulus.hex",p.stimulus);

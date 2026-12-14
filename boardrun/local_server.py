@@ -48,7 +48,7 @@ def handler_for(sources, top, mapping, generation, port, enable_editor=False):
             if "%" in path or "\\" in path or ".." in path.split("/"):
                 return self.send_error(404)
             if path not in ("/web/", "/web/index.html", "/web/style.css", "/web/favicon.png",
-                            "/web/viewer.js", "/web/layout.js", "/web/board.js", "/web/trace.js", "/web/live.js", "/web/editor.js", "/web/waveform.js", "/web/vcd.js", "/web/engine.js", "/web/engine-worker.js", "/web/constraints.js", "/web/project-tools.js", "/web/update.js", "/web/release.js", "/web/release.json",
+                            "/web/viewer.js", "/web/layout.js", "/web/board.js", "/web/trace.js", "/web/live.js", "/web/editor.js", "/web/waveform.js", "/web/vcd.js", "/web/engine.js", "/web/engine-worker.js", "/web/persistent.js", "/web/persistent-worker.js", "/web/constraints.js", "/web/project-tools.js", "/web/update.js", "/web/release.js", "/web/release.json",
                             "/build/board/playback.json") and not (
                 path in tuple("/web/engine/"+f for f in ("ivl.js","ivl.wasm","ivlpp.js","ivlpp.wasm","vvp.js","vvp.wasm","LICENSE","SOURCE.txt"))
                 or path.startswith("/node_modules/three/build/") and path.endswith(".js")

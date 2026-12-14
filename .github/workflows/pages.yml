@@ -13,7 +13,7 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -24,7 +24,18 @@ jobs:
       - run: python3 -m unittest discover -s tests -v
       - run: python3 -m boardrun.simulate --top nexys2_tb --output build/board examples/nexys2_demo.v examples/nexys2_tb.v
       - run: python3 -m boardrun.playback build/board/wave.vcd --mapping examples/nexys2_mapping.json --output build/board/playback.json
-      - run: npm run build:pages
+      - uses: actions/cache@v4
+        id: runtime
+        with:
+          path: build/persistent-engine
+          key: persistent-ubuntu24-${{ hashFiles('scripts/build-persistent.sh', 'scripts/patch-persistent.py') }}
+      - if: steps.runtime.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get install -y git make autoconf gperf bison flex python3
+          bash scripts/build-persistent.sh
+      - run: timeout 120s node tests/persistent-runtime.mjs
+      - run: printf '{"protocol":1}\n' > build/persistent-engine/ready.json
+      - run: npm run build:pages -- --require-persistent
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
