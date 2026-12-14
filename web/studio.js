@@ -79,7 +79,7 @@ function renderLibrary(){
 }
 $("library-filter").addEventListener("input",renderLibrary);
 new MutationObserver(()=>{if(current==="home"||current==="projects")renderProjects();}).observe($("project-select"),{childList:true,subtree:true});
-new MutationObserver(()=>{$("directory-message").textContent=$("editor-status").textContent;}).observe($("editor-status"),{childList:true,subtree:true,characterData:true});
+new MutationObserver(()=>{if(current==="projects")$("directory-message").textContent=$("editor-status").textContent;}).observe($("editor-status"),{childList:true,subtree:true,characterData:true});
 document.addEventListener("boardrun:project-opened",()=>{if(product.has(current))location.hash="workspace";});
 // Dedicated hardware view still exposes the compiler console through the analysis route.
 $("toolbar-status").addEventListener("click",e=>{

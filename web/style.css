@@ -493,3 +493,5 @@ body,.app-header,#product-pages{width:100%;min-width:0;max-width:100%}
 @media (prefers-reduced-motion:no-preference){.project-row,.library-row button,.hero-actions a,.footer-meta button{transition:background-color .2s ease,color .2s ease,transform .18s ease}.project-row:active,.library-row button:active,.hero-actions a:active{transform:scale(.985)}.hero-stage img{animation:br-hero-float 7s ease-in-out infinite}@keyframes br-hero-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}}
 @media (prefers-reduced-motion:reduce){.hero-pulse{animation:none;opacity:.3}.hero-stage img{animation:none}}
 @media(max-width:660px){.project-row{grid-template-columns:minmax(0,1fr) minmax(72px,110px);padding:12px 8px}.library-row{grid-template-columns:minmax(0,1fr);gap:8px;padding:15px 0}.library-row button{grid-column:1;justify-self:start}.site-footer{padding:25px 16px;gap:16px}.creator-credit{flex-basis:100%}#site-navigation a{padding-inline:6px}.product-section+.product-section{margin-top:12px}}
+
+@media(max-width:660px){.product-page h1{overflow-wrap:anywhere}.site-footer>span{max-width:100%}}

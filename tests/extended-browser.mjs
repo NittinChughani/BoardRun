@@ -139,6 +139,8 @@ try{
   await page.screenshot({path:"build/layout-checks/titanium-workspace.png",fullPage:true});
   await page.locator('#site-navigation a[href="#board"]').click();
   await page.waitForURL("**/#board");
+  await wait(page,()=>document.body.dataset.page==="board");
+  assert.ok(await page.evaluate(()=>document.getAnimations().some(a=>a.id==="boardrun-route")),"Hardware route must animate");
   assert.equal(await page.locator("#hardware-pane").isVisible(),true);
   assert.equal(await page.locator("#editor-pane").isHidden(),true);
   assert.equal(await page.locator("#analysis-pane").isHidden(),true);
@@ -148,6 +150,7 @@ try{
   await page.screenshot({path:"build/layout-checks/titanium-hardware.png",fullPage:true});
   await page.locator('#site-navigation a[href="#waveforms"]').click();
   await page.waitForURL("**/#waveforms");
+  await wait(page,()=>document.body.dataset.page==="waveforms");
   assert.equal(await page.locator("#analysis-pane").isVisible(),true);
   assert.equal(await page.locator("#hardware-pane").isHidden(),true);
   assert.equal(await page.locator("#console-pane").isVisible(),true);
