@@ -2,6 +2,7 @@ import {browserRun} from "./engine.js";
 import {hasPersistentRuntime,persistentSession,MAX_BATCH} from "./persistent.js";
 import {PORTS} from "./trace.js";
 import {bindBoardInput} from "./board.js";
+import {declaredDesigns} from "./ports.js";
 const INPUTS=new Set(["switches","buttons","clock"]);
 const BROWSER_LIMIT=512,LOCAL_LIMIT=128,MAX_CLOCK_PULSES=4096;
 const identifier=n=>typeof n==="string"&&/^[A-Za-z_][A-Za-z0-9_$]*$/.test(n);
@@ -10,6 +11,8 @@ export function buildWrapper(top,map,ports=null,token=null){
  const connections=[],names=new Set(),unused=[];
  function attach(port,signal){
   if(!identifier(port)||names.has(port))throw Error("Invalid or duplicate mapped DUT port: "+port);
+  const p=ports?.get(port);if(ports&&!p)throw Error("Mapped port not found: "+port);
+  const key=signal.split("[")[0];if(p&&p.direction!==(INPUTS.has(key)?"input":"output"))throw Error("Wrong port direction: "+port);
   names.add(port);connections.push("."+port+"("+signal+")");
  }
  for(const [key,value] of Object.entries(map)){
@@ -18,15 +21,19 @@ export function buildWrapper(top,map,ports=null,token=null){
    value.forEach((port,bit)=>{
     const signal=PORTS[key]===1?key:key+"["+bit+"]";
     if(port!==null)attach(port,signal);
-    else if(!INPUTS.has(key))unused.push("assign "+signal+" = 1'bx;");
+    else if(!INPUTS.has(key))unused.push("assign "+signal+" = "+(key==="segments"&&bit===7&&value.slice(0,7).every(Boolean)?"1'b1":"1'bx")+";");
    });
   }else if(key==="segments"&&ports?.get(value)?.direction==="output"&&ports.get(value).width===7){
    // Nexys2 CA–CG are active low. A seven-bit DUT omits DP; leave DP off.
    attach(value,"segments[6:0]");unused.push("assign segments[7] = 1'b1;");
+  }else if(ports?.get(value)&&["switches","buttons","leds"].includes(key)&&ports.get(value).width<PORTS[key]&&/^(sw|switch|switches|dip|btn|button|buttons|led|leds|ld)$/i.test(value)){
+   const width=ports.get(value).width;attach(value,key+"["+String(width-1)+":0]");
+   if(!INPUTS.has(key))for(let i=width;i<PORTS[key];i++)unused.push("assign "+key+"["+i+"] = 1'bx;");
   }else attach(value,key);
  }
  const rows=["\x60timescale 1ns/1ps","module boardrun_live_wrapper;"];
  for(const [k,n] of Object.entries(PORTS))rows.push((INPUTS.has(k)?"reg ":"wire ")+(n>1?"["+String(n-1)+":0] ":"")+k+(INPUTS.has(k)?" = 0":"")+";");
+ for(const [key,width] of Object.entries(PORTS))if(!INPUTS.has(key)&&!(key in map))unused.push("assign "+key+" = "+width+"'bx;");
  rows.push(...unused,top+" dut("+connections.join(",")+");");
  if(token){
   if(!/^[a-f0-9]{32}$/.test(token))throw Error("Invalid runtime token");
@@ -62,37 +69,24 @@ function encodeSteps(steps){
 const STANDARD={switches:"sw",buttons:"btn",clock:"clk",leds:"led",segments:"seg",anodes:"an"};
 const LEGACY_COUNTER={clock:"clk",buttons:"reset",leds:"count"};
 const sameMapping=(a,b)=>a&&typeof a==="object"&&!Array.isArray(a)&&Object.keys(a).length===Object.keys(b).length&&Object.entries(b).every(([k,v])=>a[k]===v);
-function standardDesigns(files){
+export function standardDesigns(files){
  const found=[];
- for(const f of files){
-  if(!/\.(v|sv)$/i.test(f.name))continue;
-  const source=f.content.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*|"(?:\\.|[^"\\])*"/g," ");
-  for(const m of source.matchAll(/\bmodule\s+([A-Za-z_][A-Za-z0-9_$]*)\s*\(([^;]*)\)\s*;/g)){
-   const ports=new Map();let direction=null,width=1,valid=true;
-   for(const part of m[2].split(",")){
-    const decl=part.trim().match(/^(?:(input|output|inout)\s+)?(?:(?:wire|reg|logic|signed|unsigned)\s+)*(?:\[\s*(\d+)\s*:\s*(\d+)\s*\]\s*)?([A-Za-z_][A-Za-z0-9_$]*)$/);
-    if(!decl){valid=false;break;}
-    if(decl[1]){direction=decl[1];width=1;}
-    if(decl[2]!==undefined)width=Math.abs(Number(decl[2])-Number(decl[3]))+1;
-    if(!direction||ports.has(decl[4])){valid=false;break;}
-    ports.set(decl[4],{direction,width});
-   }
-   if(!valid)continue;
+ for(const {top,ports} of declaredDesigns(files)){
    const map={};
-   const aliases={switches:["sw","switch","switches"],buttons:["btn","button","buttons"],clock:["clk","clock","clk50","clk_50mhz"],leds:["led","leds","ld"],segments:["seg","segments"],anodes:["an","anodes"]};
+   const aliases={switches:["sw","switch","switches","dip"],buttons:["btn","button","buttons"],clock:["clk","clock","clk50","clk_50mhz","mclk"],leds:["led","leds","ld"],segments:["seg","segments","cathodes","seven_seg"],anodes:["an","anodes","digit_en"]};
    for(const [key,names] of Object.entries(aliases)){
     const direction=INPUTS.has(key)?"input":"output";
-    const matches=[...ports].filter(([name,p])=>names.includes(name.toLowerCase())&&p.direction===direction&&(p.width===PORTS[key]||key==="segments"&&p.width===7));
+    const matches=[...ports].filter(([name,p])=>names.includes(name.toLowerCase())&&p.direction===direction&&p.right===0&&p.left===p.width-1&&(p.width===PORTS[key]||key==="segments"&&p.width===7||["switches","buttons","leds"].includes(key)&&p.width>1&&p.width<PORTS[key]));
     if(matches.length===1){map[key]=matches[0][0];continue;}
     if(matches.length)continue;
-    const bits=Array(PORTS[key]).fill(null);
-    let ambiguous=false;
+    const bits=Array(PORTS[key]).fill(null);let ambiguous=false;
     for(const [name,p] of ports){
      if(p.direction!==direction||p.width!==1)continue;
-     const m=name.toLowerCase().match(/^([a-z]+)_?(\d+)$/);
-     if(!m||!names.includes(m[1])||Number(m[2])>=bits.length)continue;
-     if(bits[Number(m[2])]!==null)ambiguous=true;
-     bits[Number(m[2])]=name;
+     const lower=name.toLowerCase(),m=lower.match(/^([a-z_]+?)_?(\d+)$/);
+     let bit=m&&names.includes(m[1])?Number(m[2]):-1;
+     if(key==="segments"&&/^(c[a-g]|dp)$/.test(lower))bit=lower==="dp"?7:lower.charCodeAt(1)-97;
+     if(bit<0||bit>=bits.length)continue;
+     if(bits[bit]!==null)ambiguous=true;bits[bit]=name;
     }
     if(!ambiguous&&bits.some(Boolean))map[key]=bits;
     else if(!ambiguous&&key==="buttons"){
@@ -100,9 +94,7 @@ function standardDesigns(files){
      if(scalar.length===1)map[key]=[scalar[0][0],null,null,null];
     }
    }
-   // Require at least one conventional input and output; never guess nonstandard names.
-   if(Object.keys(map).some(k=>INPUTS.has(k))&&Object.keys(map).some(k=>!INPUTS.has(k)))found.push({top:m[1],map,ports});
-  }
+   if(Object.keys(map).some(k=>INPUTS.has(k))&&Object.keys(map).some(k=>!INPUTS.has(k)))found.push({top,map,ports});
  }
  return found;
 }
@@ -176,7 +168,7 @@ export async function setupLive({load,fail,stop,clearLive,getProject,setBoardEna
    const candidate=complete||(partial?.map.segments&&partial?.map.anodes?partial:null);
    if(candidate&&(candidate.top!==nextTop||!sameMapping(nextMap,candidate.map))){setConfig(candidate);nextTop=candidate.top;nextMap=candidate.map;}
   }
-  const nextPorts=standardDesigns(nextProject.files).find(c=>c.top===nextTop)?.ports||null;
+  const nextPorts=declaredDesigns(nextProject.files).find(c=>c.top===nextTop)?.ports||null;
   buildWrapper(nextTop,nextMap,nextPorts);
   if(nextProject.files.some(f=>f.name.toLowerCase()==="boardrun_wrapper.v"))throw Error("Reserved filename boardrun_wrapper.v");
   const nextSignature=JSON.stringify([nextTop,nextMap,nextProject]);
@@ -204,7 +196,7 @@ export async function setupLive({load,fail,stop,clearLive,getProject,setBoardEna
     data=await r.json();if(!r.ok)throw Error(data.error||"Simulation failed");
    }else if(isPersistent()){
     reused=!!session;
-    if(!session){const id=crypto.randomUUID().replaceAll("-","");session=persistentSession(project,buildWrapper(top,mapping,portInfo,id),id);}
+    if(!session){const id=Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,"0")).join("");session=persistentSession(project,buildWrapper(top,mapping,portInfo,id),id);}
     for(const command of batch){const result=await session.step(command);if(token!==epoch)return;data=result.trace;signals=result.signals;}
    }else{
     const result=await browserRun({files:[...project.files,{name:"boardrun_wrapper.v",content:buildWrapper(top,mapping,portInfo)}],top:"boardrun_live_wrapper",generation:project.generation,wave:"wave.vcd",mapping:Object.fromEntries(Object.keys(PORTS).filter(k=>INPUTS.has(k)||k in mapping).map(k=>[k,"boardrun_live_wrapper."+k])),stimulus:encodeSteps(next),compiledProgram:compiled,returnProgram:!compiled});
