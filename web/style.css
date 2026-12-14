@@ -432,3 +432,24 @@ body[data-page=waveforms] #wave-canvas{height:clamp(220px,44vh,520px)}
 @media(max-width:1180px){.app-header{padding:9px 12px;gap:8px}.brand-group{flex:0 0 auto}#site-navigation{order:3;flex:1 0 100%;gap:20px;min-height:32px}#site-navigation a{padding:6px 0}.toolbar{flex:1;justify-content:flex-end;display:flex;gap:4px}.toolbar button{flex:0 1 auto}#workbench{padding:0;gap:1px}.mobile-nav{padding:6px 12px;gap:1px}.mobile-nav button{border-radius:0}.editor-scroll{padding:0;gap:0}.pane-header{padding:8px 12px}.product-page{padding-top:36px}}
 @media(max-width:660px){.hero{grid-template-columns:1fr;gap:22px;padding-top:0}.hero-copy>p{font-size:14px}.product-page h1{font-size:clamp(40px,11vw,62px)}.hero-figure img{max-width:480px;margin:auto}.doc-layout{grid-template-columns:1fr;gap:24px}.doc-layout nav{border-right:0;border-bottom:1px solid var(--edge);padding-bottom:14px;flex-direction:row;flex-wrap:wrap}.library-row{grid-template-columns:28px 1fr}.library-row button{grid-column:2;justify-self:start}.product-heading{align-items:flex-start}.brand{font-size:16px}.brand img{width:23px;height:23px}.toolbar button{font-size:10px;padding:6px 5px}.project-row,.table-label{grid-template-columns:minmax(0,1fr) 90px 24px}.directory-tools>span{flex:1 0 100%}body[data-page=board] #hardware-pane{grid-template-columns:minmax(0,1fr);grid-template-areas:"board" "controls" "monitor"}body[data-page=board] .signal-pane{border-left:0;border-top:1px solid var(--edge)}body[data-page=board] #signals{grid-template-columns:minmax(0,1fr) auto}body[data-page=board] #signals dd{font-size:13px}#scene{padding:10px}}
 @media(prefers-reduced-motion:no-preference){.product-page:not([hidden]){animation:br-page-in 180ms ease-out both}@keyframes br-page-in{from{opacity:.82;transform:translateY(3px)}to{opacity:1;transform:none}}}
+
+/* Neutral chrome; file-type tokens and signal/syntax colors retain meaning. */
+.project-heading,.example-list summary,.ide-settings summary{background:#242426;border-radius:0;border-color:var(--edge)}
+.ide-settings{background:#1c1c1e;border-radius:0;border-color:var(--edge)}
+.file-list button[aria-pressed=true]{background:#303033;border-color:#414144;box-shadow:inset 2px 0 #d8d9dc}
+.file-list button:hover,.example-list button:hover{background:#29292b}
+.open-tabs button[aria-pressed=true]{background:#191a1c;border-top-color:#d8d9dc}
+.open-tabs button:not([aria-pressed=true]){background:#242426}
+.editor-fields input,.editor-fields select,.ide-settings input:not([type=file]),.ide-settings textarea,.ide-settings select,.ide-settings .upload{background:#252527;border-color:#454548}
+.editor-fields input:focus,.editor-fields select:focus,.ide-settings input:focus,.ide-settings select:focus,.ide-settings textarea:focus{outline-color:#d8d9dc}
+.code-shell #editor-code::selection{background:#72727865}
+#editor-completions{background:#202022;border-color:#424244;border-radius:2px}
+#editor-completions button[aria-selected=true]{background:#454548}
+.sk-shape{background:linear-gradient(105deg,#29292b 20%,#414144 45%,#29292b 70%);background-size:240% 100%}
+body[data-page=board] #explorer-toggle,body[data-page=waveforms] #explorer-toggle{display:none}
+body[data-page=board] #hardware-pane{grid-template-rows:auto 1fr}
+body[data-page=board] .workspace{align-self:start}
+body[data-page=board] .viewhead{padding:12px 20px}
+body[data-page=board] #scene{min-height:clamp(240px,45vh,600px)}
+body[data-page=board] .board-connect-bar{padding:14px 20px}
+@media(max-width:660px){body[data-page=board] #hardware-pane{grid-template-rows:auto auto auto}body[data-page=board] #scene{min-height:0}.app-header .brand-group{flex-shrink:0}.app-header .toolbar{min-width:0}}

@@ -23,7 +23,6 @@ await writeFile("dist/index.html",'<!doctype html><html lang="en"><meta charset=
 await writeFile("dist/.nojekyll","");
 
 // Use the approved raster mark in self-contained, sized SVG install icons.
-const logo=(await readFile("web/boardrun-logo.webp")).toString("base64");
 const mark=(await readFile("web/boardrun-mark.svg","utf8")).trim();
 for(const size of [192,512])await writeFile("dist/web/icon-"+size+".svg",mark.replace('width="128" height="128" viewBox','width="'+size+'" height="'+size+'" viewBox'));
 const errorPage=(await readFile("web/404.html","utf8")).replace("__LOGO_DATA__","data:image/svg+xml;base64,"+Buffer.from(mark).toString("base64"));

@@ -19,6 +19,7 @@ function route(){
   $("mode-workbench").click();if(matchMedia("(max-width:1180px)").matches)$("mobile-code").click();
  }
  if(name==="home"||name==="projects")renderProjects();
+ if(name==="workspace"&&raw[0]&&body.classList.contains("explorer-collapsed"))$("explorer-toggle").click();
  if(name==="library")renderLibrary();
  window.scrollTo({top:0,behavior:"instant"});
  if(name==="docs"&&["start","mapping","clock","local"].includes(raw[1]))requestAnimationFrame(()=>$("doc-"+raw[1]).scrollIntoView({block:"start"}));
@@ -66,5 +67,10 @@ $("library-filter").addEventListener("input",renderLibrary);
 new MutationObserver(()=>{if(current==="home"||current==="projects")renderProjects();}).observe($("project-select"),{childList:true,subtree:true});
 new MutationObserver(()=>{$("directory-message").textContent=$("editor-status").textContent;}).observe($("editor-status"),{childList:true,subtree:true,characterData:true});
 document.addEventListener("boardrun:project-opened",()=>{if(product.has(current))location.hash="workspace";});
+// Dedicated hardware view still exposes the compiler console through the analysis route.
+$("toolbar-status").addEventListener("click",e=>{
+ if(current!=="board")return;
+ e.stopImmediatePropagation();location.hash="waveforms";
+},true);
 window.addEventListener("hashchange",route);
 route();

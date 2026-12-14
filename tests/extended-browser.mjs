@@ -108,6 +108,75 @@ try{
   await mkdir("build/layout-checks",{recursive:true});await page.screenshot({path:"build/layout-checks/"+name+"-compatibility.png",fullPage:true});
   await browser.close();browser=null;console.log(name+" persistent controls and compatibility passed");
  }
+ // Titanium routes share one hydrated workspace and retain the live scheduler.
+ browser=await chromium.launch({args:["--use-angle=swiftshader","--enable-unsafe-swiftshader"]});
+ {
+  const page=await browser.newPage({viewport:{width:1440,height:900},serviceWorkers:"block"});
+  const errors=[];page.on("pageerror",e=>errors.push(e.message));
+  await page.goto(origin+"/");
+  await page.waitForURL("**/web/#home");
+  await page.locator("#page-home").waitFor({state:"visible"});
+  assert.equal(await page.locator("#workbench").isHidden(),true);
+  assert.equal(await page.locator("#home-projects .project-row").count(),1);
+  assert.ok(await page.evaluate(async()=>{const im=document.querySelector(".hero-figure img");await im.decode();return im.naturalWidth>0;}));
+  await page.screenshot({path:"build/layout-checks/titanium-home.png",fullPage:true});
+  await page.getByRole("link",{name:"Open workspace"}).click();
+  await idle(page);
+  assert.equal(await page.locator("#workbench").isVisible(),true);
+  assert.equal(await page.locator("#editor-pane").evaluate(e=>getComputedStyle(e).borderRadius),"0px");
+  assert.equal(await page.locator("#editor-run").evaluate(e=>getComputedStyle(e).backgroundColor),"rgb(216, 217, 220)");
+  await page.locator("#board-switch-0").click();
+  await wait(page,()=>document.querySelector("#signal-switches").textContent==="00000001");
+  const marker=await page.evaluate(()=>{document.querySelector("#board-svg").dataset.testIdentity="retained";return document.querySelector("#live-info").textContent;});
+  await page.screenshot({path:"build/layout-checks/titanium-workspace.png",fullPage:true});
+  await page.locator('#site-navigation a[href="#board"]').click();
+  await page.waitForURL("**/#board");
+  assert.equal(await page.locator("#hardware-pane").isVisible(),true);
+  assert.equal(await page.locator("#editor-pane").isHidden(),true);
+  assert.equal(await page.locator("#analysis-pane").isHidden(),true);
+  assert.equal(await page.locator("#board-svg").getAttribute("data-test-identity"),"retained");
+  assert.equal(await page.locator("#signal-switches").textContent(),"00000001");
+  assert.equal(await page.locator("#live-info").textContent(),marker);
+  await page.screenshot({path:"build/layout-checks/titanium-hardware.png",fullPage:true});
+  await page.locator('#site-navigation a[href="#waveforms"]').click();
+  await page.waitForURL("**/#waveforms");
+  assert.equal(await page.locator("#analysis-pane").isVisible(),true);
+  assert.equal(await page.locator("#hardware-pane").isHidden(),true);
+  assert.equal(await page.locator("#console-pane").isVisible(),true);
+  await page.screenshot({path:"build/layout-checks/titanium-waveforms.png",fullPage:true});
+  await page.goBack();await page.waitForURL("**/#board");
+  assert.equal(await page.locator("#signal-switches").textContent(),"00000001");
+  await page.locator('#site-navigation a[href="#projects"]').click();
+  await page.waitForURL("**/#projects");
+  assert.equal(await page.locator("#workbench").isHidden(),true);
+  page.once("dialog",d=>d.accept("Titanium lab"));
+  await page.locator("#directory-new").click();
+  await page.waitForURL("**/#workspace");
+  assert.equal(await page.locator("#project-select option:checked").textContent(),"Titanium lab");
+  await page.locator('#site-navigation a[href="#projects"]').click();
+  assert.equal(await page.locator("#directory-projects .project-row").count(),2);
+  await page.screenshot({path:"build/layout-checks/titanium-projects.png",fullPage:true});
+  await page.locator('#site-navigation a[href="#library"]').click();
+  await page.locator("#library-filter").fill("shift");
+  assert.equal(await page.locator(".library-row").count(),1);
+  assert.equal(await page.locator(".library-row h2").textContent(),"Shift register");
+  await page.locator("#library-filter").clear();
+  await page.screenshot({path:"build/layout-checks/titanium-library.png",fullPage:true});
+  await page.locator('#site-navigation a[href="#docs"]').click();
+  await page.locator('a[href="#docs/local"]').click();
+  assert.equal(await page.locator("#doc-local").isVisible(),true);
+  await page.setViewportSize({width:320,height:740});
+  for(const route of ["home","projects","library","docs","board","waveforms","workspace"]){
+   await page.evaluate(route=>location.hash=route,route);
+   await wait(page,route=>document.body.dataset.page===route,route);
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),"Horizontal overflow on "+route);
+   if(route==="home"||route==="board"||route==="workspace")await page.screenshot({path:"build/layout-checks/titanium-mobile-"+route+".png",fullPage:true});
+  }
+  assert.deepEqual(errors,[]);
+  await page.close();
+ }
+ await browser.close();browser=null;
+ console.log("Titanium navigation, live session retention, project directory and mobile routes passed");
  // Real service-worker install and offline engine execution, isolated from route tests.
  browser=await chromium.launch({args:["--use-angle=swiftshader","--enable-unsafe-swiftshader"]});
  const context=await browser.newContext({serviceWorkers:"allow",viewport:{width:1280,height:900}});
