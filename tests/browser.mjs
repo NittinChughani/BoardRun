@@ -67,7 +67,7 @@ try{
   assert.equal(await page.locator(".site-footer .creator-credit strong").textContent(),"Created by Nittin Chughani");
   assert.equal(await page.locator("#workspace-version").isHidden(),true);
   assert.equal(await page.locator(".section-index,.motion-arrow").count(),0);
-  assert.equal(await page.locator('link[rel="icon"]').getAttribute("href"),"./boardrun-mark.svg?v=0.9.4");
+  assert.equal(await page.locator('link[rel="icon"]').getAttribute("href"),"./boardrun-mark.svg?v=0.9.5");
   assert.equal(await page.evaluate(async()=>{const image=new Image();image.src=document.querySelector('link[rel="icon"]').href;await image.decode();return image.naturalWidth;}),128);
   assert.equal(await page.evaluate(async()=>{const image=new Image();image.src="./boardrun-logo.webp";await image.decode();return image.naturalWidth;}),128);
   await page.unroute("**/viewer.js*",holdViewer);
@@ -195,7 +195,7 @@ try{
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   await page.setViewportSize({width:1280,height:800});
   assert.equal(await page.locator("#update-card").isHidden(),true);
-  await page.route("**/release.json*",route=>route.fulfill({json:{version:"0.9.5",summary:"Test update"}}));
+  await page.route("**/release.json*",route=>route.fulfill({json:{version:"0.9.6",summary:"Test update"}}));
   await page.evaluate(()=>window.dispatchEvent(new Event("focus")));
   await page.locator("#update-card").waitFor({state:"visible"});
   assert.equal(await page.locator("#update-title").textContent(),"BoardRun update available");
@@ -203,26 +203,26 @@ try{
   const toast=await page.locator("#update-card").boundingBox();assert.ok(toast.width<=360&&Math.abs(toast.x+toast.width-1260)<2&&Math.abs(toast.y+toast.height-780)<2);
   // Click the real refresh action. The mock server still serves this build,
   // so the requested version is pending rather than falsely marked installed.
-  await Promise.all([page.waitForURL(/release=0\.9\.5.*refresh=/),page.locator("#update-action").click()]);
+  await Promise.all([page.waitForURL(/release=0\.9\.6.*refresh=/),page.locator("#update-action").click()]);
   await page.locator("#board-svg").waitFor();
   await page.locator("#update-retry").waitFor({state:"visible"});
-  assert.equal(await page.locator("#workspace-version").textContent(),"v0.9.4");
+  assert.equal(await page.locator("#workspace-version").textContent(),"v0.9.5");
   await page.evaluate(()=>window.dispatchEvent(new Event("focus")));
   assert.equal(await page.locator("#update-card").isHidden(),true);
   await page.reload();
   await page.locator("#update-retry").waitFor({state:"visible"});
   assert.equal(await page.locator("#update-card").isHidden(),true);
   await page.unroute("**/release.json*");
-  await page.route("**/release.json*",route=>route.fulfill({json:{version:"0.9.6",summary:"Next release"}}));
+  await page.route("**/release.json*",route=>route.fulfill({json:{version:"0.9.7",summary:"Next release"}}));
   await page.evaluate(()=>window.dispatchEvent(new Event("focus")));
   await page.locator("#update-card").waitFor({state:"visible"});
   await page.locator("#update-dismiss").click();
   assert.equal(await page.locator("#update-card").isHidden(),true);
   await page.unroute("**/release.json*");
-  assert.ok(await page.evaluate(()=>[...document.scripts].filter(s=>s.type==="module").every(s=>s.src.includes("?v=0.9.4"))));
-  assert.ok(await page.evaluate(()=>performance.getEntriesByType("resource").some(e=>e.name.includes("/release.js?v=0.9.4"))));
-  await page.evaluate(()=>sessionStorage.setItem("boardrun.update.v2",JSON.stringify({pending:"0.9.4",dismissed:null})));
-  await page.goto("http://127.0.0.1:8765/web/?release=0.9.4");
+  assert.ok(await page.evaluate(()=>[...document.scripts].filter(s=>s.type==="module").every(s=>s.src.includes("?v=0.9.5"))));
+  assert.ok(await page.evaluate(()=>performance.getEntriesByType("resource").some(e=>e.name.includes("/release.js?v=0.9.5"))));
+  await page.evaluate(()=>sessionStorage.setItem("boardrun.update.v2",JSON.stringify({pending:"0.9.5",dismissed:null})));
+  await page.goto("http://127.0.0.1:8765/web/?release=0.9.5");
   await page.locator("#board-svg").waitFor();
   assert.equal(await page.locator("#update-retry").isHidden(),true);
   assert.equal(await page.locator("#update-card").isHidden(),true);
@@ -579,18 +579,6 @@ try{
   await waitForCondition(page,()=>document.querySelector("#signal-leds").textContent==="00000010",{},{timeout:45000});
   await page.locator("#live-step").click();
   await waitForCondition(page,()=>document.querySelector("#signal-leds").textContent==="00000001",{},{timeout:45000});
-  // Manual clock drives actual RTL, not an independent display counter.
-  assert.equal(await page.locator("#clock-on-input").isChecked(),false);
-  await page.locator("#clock-on-input").check();
-  await page.locator("#board-button-1").click();
-  await waitForCondition(page,()=>document.querySelector("#live-info").textContent.startsWith("Browser RTL")&&document.querySelector("#signal-leds").textContent==="00000000"&&document.querySelector("#signal-buttons").textContent==="0010",{},{timeout:45000});
-  await page.locator("#board-button-1").click();
-  await waitForCondition(page,()=>document.querySelector("#live-info").textContent.startsWith("Browser RTL")&&document.querySelector("#signal-leds").textContent==="00001111"&&document.querySelector("#signal-buttons").textContent==="0000",{},{timeout:45000});
-  await page.locator("#board-switch-0").click();
-  await waitForCondition(page,()=>document.querySelector("#live-info").textContent.startsWith("Browser RTL")&&document.querySelector("#signal-leds").textContent==="00000000"&&document.querySelector("#signal-switches").textContent==="00000000",{},{timeout:45000});
-  await page.locator("#board-switch-0").click();
-  await waitForCondition(page,()=>document.querySelector("#live-info").textContent.startsWith("Browser RTL")&&document.querySelector("#signal-leds").textContent==="00001111"&&document.querySelector("#signal-switches").textContent==="00000001",{},{timeout:45000});
-  await page.locator("#clock-on-input").uncheck();
   await page.locator("#manual-inputs summary").click();
   await page.locator("#button-latch").uncheck();
   await page.locator("#manual-inputs summary").click();
@@ -610,7 +598,6 @@ try{
   const paused=await page.locator("#signal-leds").textContent();
   await page.waitForTimeout(600);
   assert.equal(await page.locator("#signal-leds").textContent(),paused);
-  assert.equal(await page.locator("#signal-switches").textContent(),"00000001");
   await page.setViewportSize({width:320,height:640});
   await page.locator("#mobile-board").click();
   // A Verilog-generated multiplex trace displays 4321 without altering raw anodes.

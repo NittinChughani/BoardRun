@@ -62,10 +62,6 @@ export function createBoard(host,onToggle,isLatched=()=>false){
  }
  for(let i=0;i<4;i++){const x=54+i*31,g=control("buttons",i,x-11,267,22,22);rect(x-11,267,22,22,"#56615c",g,{rx:1});const cap=circle(x,278,7.5,"#293330",g,{stroke:"#252d2a","stroke-width":1,class:"board-cap"});text(x,300,"BTN"+i,6,g);buttons[i]={g,cap};}
  const clock=rect(330,206,8,8,"#35483c",svg,{id:"board-clock",rx:.7});
- const pulse=rect(327,203,14,14,"none",svg,{id:"board-clock-pulse",rx:2,stroke:"#c7fa79","stroke-width":1.7,opacity:0,"pointer-events":"none","aria-hidden":"true"});
- let pulseAnimation=null;const reduced=matchMedia("(prefers-reduced-motion: reduce)");
- reduced.addEventListener("change",()=>{if(reduced.matches)pulseAnimation?.cancel();});
- function pulseClock(){pulseAnimation?.cancel();if(!reduced.matches&&typeof pulse.animate==="function")pulseAnimation=pulse.animate([{opacity:1},{opacity:0}],{duration:220,easing:"ease-out"});}
  const colors={"0":"#35483c","1":"#c7fa79",x:"#dca950",z:"#82b4ed"};
  function attr(el,key,value){if(el.getAttribute(key)!==String(value))el.setAttribute(key,String(value));}
  function fill(el,value,on=colors["1"],off=colors["0"],unknownColor=null){attr(el,"fill",value==="1"?on:value==="0"?off:unknownColor||colors[value]);attr(el,"data-state",value);}
@@ -78,5 +74,5 @@ export function createBoard(host,onToggle,isLatched=()=>false){
  function apply(s,scan=null){attr(svg,"data-display-mode",scan?"scan":"instant");for(let i=0;i<8;i++)fill(lights[i],bit(s.leds,i));let uncertain=false;for(let i=0;i<4;i++)for(let j=0;j<8;j++){const v=scan?(scan[i]?digitState({anodes:["1110","1101","1011","0111"][i],segments:scan[i]},i,j):"0"):digitState(s,i,j),el=digits[i][j];fill(el,v,"#ff583f","#3c4843","#3c4843");if(v==="x"||v==="z")uncertain=true;}const label=uncertain?"DISPLAY X / Z":scan?"SCAN PREVIEW":"";if(displayStatus.textContent!==label)displayStatus.textContent=label;attr(displayStatus,"fill",uncertain?"#dca950":"#d9e3cc");attr(displayStatus,"visibility",uncertain||scan?"visible":"hidden");fill(clock,s.clock);}
  let wasEnabled=null;
  function setEnabled(enabled){if(wasEnabled===enabled)return;wasEnabled=enabled;for(const {g} of [...switches,...buttons])attr(g,"aria-disabled",!enabled);attr(svg,"aria-busy",!enabled);}
- host.replaceChildren(svg);apply(unknown());applyInputs("00000000","0000");return {apply,applyInputs,setEnabled,pulseClock};
+ host.replaceChildren(svg);apply(unknown());applyInputs("00000000","0000");return {apply,applyInputs,setEnabled};
 }
