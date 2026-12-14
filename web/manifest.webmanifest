@@ -23,7 +23,7 @@
     },
     {
       "src": "./boardrun-mark.svg",
-      "sizes": "any",
+      "sizes": "128x128",
       "type": "image/svg+xml",
       "purpose": "any"
     }
