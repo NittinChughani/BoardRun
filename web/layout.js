@@ -1,4 +1,3 @@
-import {RELEASE} from "./release.js";
 const $=id=>document.getElementById(id),body=document.body,root=$("workbench"),key="boardrun.layout.v3";
 const defaults={layout:"workbench",dock:"analysis",mobile:"board",explorer:true,explorerWidth:184,editorShare:50,dockHeight:33};
 const state={...defaults};
@@ -40,7 +39,6 @@ function render(){
  for(const id of ["code","analysis","console"])$("dock-"+id).setAttribute("aria-pressed",String(state.dock===id));
  for(const id of ["code","board","analysis"])$("mobile-"+id).setAttribute("aria-pressed",String(state.mobile===id));
  $("explorer-toggle").setAttribute("aria-expanded",String(state.explorer));
- $("workspace-version").textContent="v"+RELEASE.version;
  revealWorkspace();
 }
 function change(k,v){state[k]=v;render();save();}
@@ -93,8 +91,8 @@ resize("resize-dock","dockHeight",26,50,"y",d=>-d/3);
 const expand=$("board-fullscreen"),hardware=$("hardware-pane");let expanded=false;
 function setExpanded(value){
  if(expanded===value)return;expanded=value;body.classList.toggle("board-expanded",value);
- expand.setAttribute("aria-pressed",String(value));expand.textContent=value?"Exit fullscreen ↙":"Fullscreen ↗";
- for(const el of [document.querySelector(".app-header"),document.querySelector(".mobile-nav"),document.querySelector(".statusbar"),...root.children])if(el!==hardware)el.inert=value;
+ expand.setAttribute("aria-pressed",String(value));expand.textContent=value?"Exit fullscreen":"Fullscreen";
+ for(const el of [document.querySelector(".app-header"),document.querySelector(".mobile-nav"),document.querySelector(".site-footer"),...root.children])if(el!==hardware)el.inert=value;
  animateFeedback(hardware,[{opacity:.88},{opacity:1}],260);
  expand.focus({preventScroll:true});
 }
