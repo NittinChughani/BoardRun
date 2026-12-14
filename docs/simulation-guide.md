@@ -90,12 +90,12 @@ For each interaction:
 
 - A switch changes a maintained binary input. A momentary button generates a high level while held and a low level on release.
 - The event is queued. Physical control positions respond immediately, while simulated outputs reflect completed execution.
-- The cached compiled VVP program is reused when possible. A fresh runtime replays the ordered history from the beginning.
+- The published persistent worker compiles once and resumes the same scheduler. In the optional replay fallback, the cached compiled VVP program is reused while a fresh runtime replays the ordered history from the beginning.
 - The resulting waveform is parsed, and the board is updated with the last completed signal state.
 
 Replay preserves deterministic sequential behavior for ordinary HDL designs, but it is not a continuously running simulator and cannot guarantee reproduction of arbitrary nondeterministic side effects.
 
-Changing a switch or button **does not implicitly clock a counter**. Input-only events allow 20 ns of simulated settling time without a clock edge. Step clock supplies one rising and one falling edge, corresponding to a 20 ns period (50 MHz simulated frequency). Run clock schedules batches of 1, 16 or 64 cycles at a slowed inspection rate.
+Changing a switch or button **does not implicitly clock a counter**. Input-only events allow 20 ns of simulated settling time without a clock edge. Step clock supplies one rising and one falling edge, corresponding to a 20 ns period (50 MHz simulated frequency). Run clock schedules batches of 1, 16, 64, 1,024, 16,384 or one million cycles with the persistent worker; the replay fallback supports 1, 16 or 64. Pause takes effect after an in-flight batch completes.
 
 Reset session clears the event history and input levels. It does not invent reset behavior for arbitrary registers: the DUT must implement its own initialization or reset logic.
 
@@ -239,7 +239,7 @@ Build the Pages distribution before running browser tests. Ensure the test ports
 
 BoardRun targets behavioral, dataflow, structural and mixed Verilog models, multiple modules and hierarchical testbenches. SystemVerilog support depends on the capabilities of the pinned Icarus build. It does not claim compatibility with every Verilog/SystemVerilog construct.
 
-The production browser live engine currently supports up to 512 input events and 4,096 total clock pulses per session. The local bridge supports 128 steps. The worker, HDL files, VCD sizes and parsed transition counts are also bounded. Large clock dividers can exceed these limits. Physical timing, electrical behavior, proprietary primitives, synthesis, Spartan-3E bitstreams, external memory, VGA and other peripheral interfaces are outside the current model.
+The persistent browser engine has no cumulative replay-event or pulse-history cap. Commands are limited to one million clock cycles, the pending queue is bounded, and recent live samples are capped. The optional replay fallback supports 512 input events and 4,096 total clock pulses; the local bridge supports 128 steps. The worker, HDL files, VCD sizes and parsed transition counts are also bounded. Large clock dividers can exceed these limits. Physical timing, electrical behavior, proprietary primitives, synthesis, Spartan-3E bitstreams, external memory, VGA and other peripheral interfaces are outside the current model.
 
 ### Persistent engine development
 

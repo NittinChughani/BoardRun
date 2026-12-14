@@ -27,8 +27,10 @@ for(const size of [192,512])await writeFile("dist/web/icon-"+size+".svg",'<svg x
 const errorPage=(await readFile("web/404.html","utf8")).replace("__LOGO_DATA__","data:image/webp;base64,"+logo);
 await writeFile("dist/404.html",errorPage);
 await writeFile("dist/web/404.html",errorPage);
+const offline=(await readFile("web/offline.html","utf8")).replace("__LOGO_DATA__","data:image/webp;base64,"+logo);
+await writeFile("dist/web/offline.html",offline);
 await writeFile("dist/web/pwa-ready.json",'{"protocol":1}\n');
-const appAssets=["./index.html","./manifest.webmanifest","./favicon.png","./favicon.png?v="+version,"./boardrun-logo.webp","./icon-192.svg","./icon-512.svg","./pwa-ready.json","./style.css?v="+version,"../build/board/playback.json"];
+const appAssets=["./index.html","./offline.html","./manifest.webmanifest","./favicon.png","./favicon.png?v="+version,"./boardrun-logo.webp","./icon-192.svg","./icon-512.svg","./pwa-ready.json","./style.css?v="+version,"../build/board/playback.json"];
 for(const name of await readdir("dist/web"))if(name.endsWith(".js"))appAssets.push("./"+name+"?v="+version);
 for(const n of ["ivlpp.js","ivlpp.wasm","ivl.js","ivl.wasm","vvp.js","vvp.wasm"])appAssets.push("./engine/"+n);
 if(persistent)appAssets.push("./persistent-engine/ready.json","./persistent-engine/vvp.js","./persistent-engine/vvp.wasm");

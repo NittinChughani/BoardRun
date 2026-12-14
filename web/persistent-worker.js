@@ -7,11 +7,11 @@ function fail(message){
  if(closed)return;closed=true;
  if(waiting){self.postMessage({id:waiting,error:String(message).slice(0,2000)});waiting=null;}
 }
-function append(tick,signals){
+function append(tick,signals,force=false){
  const last=frames.at(-1);
  if(last&&BigInt(tick)<BigInt(last.tick))return;
  if(last?.tick===tick){last.signals=signals;return;}
- if(last&&Object.keys(PORTS).every(k=>signals[k]===last.signals[k])&&tick!=="0")return;
+ if(!force&&last&&Object.keys(PORTS).every(k=>signals[k]===last.signals[k])&&tick!=="0")return;
  frames.push({tick,signals});
  // Drop in chunks, not a shift for every transition.
  if(frames.length>MAX_FRAMES+512){frames=frames.slice(-MAX_FRAMES);trimmed=true;}
@@ -31,7 +31,7 @@ function printed(line){
   if(value.length!==PORTS[key]||!/^[01xz]+$/.test(value))return;
   signals[key]=value;
  }
- append(tick,signals);
+ append(tick,signals,kind==="E");
  if(kind==="E")sample={tick,signals};
 }
 function snapshot(){
@@ -66,7 +66,7 @@ self.onmessage=async({data:m})=>{
   }else if(m.kind==="step"){
    if(!runtime||!resume||waiting||!validCommand(m.command))throw Error("Invalid or overlapping board command");
    waiting=m.id;sample=null;const {switches,buttons,cycles}=m.command;
-   if(cycles>64){partial=true;const last=frames.at(-1);if(last)append(String(BigInt(last.tick)+1n),{...unknown(),switches:switches.toString(2).padStart(8,"0"),buttons:buttons.toString(2).padStart(4,"0")});}
+   if(cycles>64)partial=true;
    runtime.FS.writeFile("/boardrun_command.hex",((cycles*4096)+(buttons<<8)+switches).toString(16).padStart(8,"0")+"\n");
    const next=resume;resume=null;next();
   }else throw Error("Unknown runtime command");

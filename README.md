@@ -111,7 +111,7 @@ Open **Projects** in the Explorer to create, switch, rename or back up projects.
 
 ## Notes
 
-BoardRun supports standard Verilog modeling styles and a subset of SystemVerilog. The published app retains circuit state in a persistent worker and supports batches up to one million simulated clock cycles, with bounded sampled live waveforms. This is not physical FPGA timing or bitstream generation. Optional native and standard local builds without the persistent runtime retain bounded replay. See the [technical guide](docs/simulation-guide.md) for detailed workings, port mapping, limits and engine attribution.
+BoardRun supports standard Verilog modeling styles and a subset of SystemVerilog. The published app retains circuit state in a persistent worker and supports batches up to one million simulated clock cycles, with bounded sampled live waveforms. This is not physical FPGA timing or bitstream generation. Optional native and standard local builds without the persistent runtime retain bounded replay. See the [technical guide](docs/simulation-guide.md) for detailed workings, port mapping, limits and engine attribution, and the [security and performance review](docs/security-performance.md) for safeguards and residual risks.
 
 ---
 

@@ -116,13 +116,14 @@ try{
  await wait(page,()=>!!navigator.serviceWorker.controller);
  const manifest=await (await page.request.get(origin+"/web/manifest.webmanifest")).json();
  assert.equal(manifest.display,"standalone");
- for(const icon of manifest.icons)assert.equal((await page.request.get(origin+"/web/"+icon.src.replace("./",""))).status(),200);
+ for(const icon of manifest.icons){assert.equal((await page.request.get(origin+"/web/"+icon.src.replace("./",""))).status(),200);const width=await page.evaluate(async path=>{const image=new Image();image.src=path;await image.decode();return image.naturalWidth;},icon.src);assert.equal(width,Number(icon.sizes.split("x")[0]));}
  await context.setOffline(true);await page.reload();await idle(page);
  await page.locator("#board-switch-1").click();
  await wait(page,()=>document.querySelector("#signal-segments").textContent==="10100100");
  assert.match(await page.locator("#live-info").textContent(),/persistent state/);
  await page.locator("#editor-run").click();await wait(page,()=>!document.querySelector("#editor-run").disabled);
  assert.match(await page.locator("#editor-status").textContent(),/^Simulation completed/);
+ const offline=await context.newPage();await offline.goto(origin+"/web/not-cached");assert.equal(await offline.title(),"Offline | BoardRun");
  await context.setOffline(false);
  const error=await context.newPage();await error.goto(origin+"/404.html");
  assert.equal(await error.title(),"404 | BoardRun");

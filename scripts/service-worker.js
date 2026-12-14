@@ -23,7 +23,7 @@ self.addEventListener("fetch",event=>{
  const request=event.request,url=new URL(request.url);
  if(request.method!=="GET"||url.origin!==scope.origin)return;
  if(request.mode==="navigate"&&url.pathname.startsWith(scope.pathname)){
-  event.respondWith(fetch(request).catch(async()=>await (await caches.open(cacheName)).match(home)||Response.error()));
+  event.respondWith(fetch(request).catch(async()=>{const cache=await caches.open(cacheName);const path=url.pathname;const fallback=path===scope.pathname||path===new URL(home).pathname?home:new URL("./offline.html",scope).href;return await cache.match(fallback)||Response.error();}));
   return;
  }
  if(!assets.has(url.href))return;
