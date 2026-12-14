@@ -2,16 +2,16 @@ import {parseVCD} from "./vcd.js";
 import {PORTS} from "./trace.js";
 const nameOK=n=>typeof n==="string"&&/^[A-Za-z0-9_][A-Za-z0-9_.-]{0,79}\.(v|sv|vh|svh)$/i.test(n);
 const ident=n=>typeof n==="string"&&/^[A-Za-z_][A-Za-z0-9_$]*$/.test(n);
-function collector(limit){let str="";return {push:s=>{if(str.length<limit)str+=(String(s)+"\n").slice(0,limit-str.length);},get:()=>str};}
+function collector(limit){let str="",overflow=false;return {push:s=>{const line=String(s)+"\n";if(line.length>limit-str.length)overflow=true;if(str.length<limit)str+=line.slice(0,limit-str.length);},get:()=>str,overflow:()=>overflow};}
 function call(module,args){try{return Number(module.callMain(args)||0);}catch(e){if(typeof e?.status==="number")return e.status;throw e;}}
 self.onmessage=async({data:p})=>{
  let stage="compile",compileLog="",runLog="";
  try{
   if(!Array.isArray(p.files)||p.files.length<1||p.files.length>25||!ident(p.top)||!["1995","2001","2005","2005-sv","2009","2012"].includes(p.generation)||!(/^[A-Za-z0-9_][A-Za-z0-9_.-]{0,79}\.vcd$/i.test(p.wave)))throw Error("Invalid project settings");
-  const names=new Set();let size=0;
-  for(const f of p.files){if(!nameOK(f.name)||typeof f.content!=="string"||names.has(f.name.toLowerCase())||f.content.length>65536)throw Error("Invalid or duplicate HDL file");names.add(f.name.toLowerCase());size+=f.content.length;}
+  const names=new Set(),encoder=new TextEncoder();let size=0;
+  for(const f of p.files){if(!nameOK(f.name)||typeof f.content!=="string"||names.has(f.name.toLowerCase())||encoder.encode(f.content).length>65536)throw Error("Invalid or duplicate HDL file");names.add(f.name.toLowerCase());size+=encoder.encode(f.content).length;}
   if(size>262144)throw Error("Project exceeds 256 KiB");
-  const vvpFactory=(await import("./engine/vvp.js")).default;
+  const vvpFactory=p.compileOnly===true?null:(await import("./engine/vvp.js")).default;
   const pre=collector(4*1024*1024),errors=collector(65536),logs=collector(65536);
   if(p.stimulus!==undefined&&(p.top!=="boardrun_live_wrapper"||typeof p.stimulus!=="string"||!/^(?:[0-9a-f]{8}\n){513}$/.test(p.stimulus)))throw Error("Invalid live stimulus");
   let program;
@@ -23,6 +23,7 @@ self.onmessage=async({data:p})=>{
   if(!sources.length)throw Error("No Verilog source files");
   const pr=call(pp,["-L",...sources]);compileLog=errors.get();
   if(pr!==0)throw Error("Preprocessing failed");
+  if(pre.overflow())throw Error("Preprocessed source exceeds 4 MiB");
   const ivl=await ivlFactory({print:errors.push,printErr:errors.push});
   const conf=["basedir:/","module:system.vpi","generation:"+p.generation,"generation:no-specify","root:"+p.top,"out:/out.vvp","iwidth:32","widthcap:65536","functor:cprop","functor:nodangle","flag:DLL=vvp.tgt"].join("\n")+"\n";
   ivl.FS.writeFile("/ivl.conf",conf);ivl.FS.writeFile("/src.v",pre.get());
@@ -34,6 +35,7 @@ self.onmessage=async({data:p})=>{
   compileLog=compileLog.replace(/^error: Failed to open [\x27"]system\.vpi[\x27"] because:[ \t]*\r?\n[ \t]*:[ \t]*dynamic linking not enabled[ \t]*(?:\r?\n|$)/gm,"Note: browser engine uses built-in system tasks; native VPI dynamic linking is unavailable.\n");
   try{program=ivl.FS.readFile("/out.vvp");}catch{throw Error("Compilation produced no executable");}
   }
+  if(p.compileOnly===true){if(p.top!=="boardrun_live_wrapper"||!program.length||program.length>8*1024*1024)throw Error("Invalid persistent executable");self.postMessage({ok:true,stage,compileLog,compiledProgram:program});return;}
   stage="run";const vvp=await vvpFactory({print:logs.push,printErr:logs.push});
   vvp.FS.writeFile("/sim.vvp",program);for(const f of p.files)vvp.FS.writeFile("/"+f.name,f.content);
   if(p.stimulus!==undefined)vvp.FS.writeFile("/boardrun_stimulus.hex",p.stimulus);

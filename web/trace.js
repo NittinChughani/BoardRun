@@ -30,12 +30,12 @@ export function scanPreview(trace,index){
  const units={s:1000000000000000n,ms:1000000000000n,us:1000000000n,ns:1000000n,ps:1000n,fs:1n};
  const tickFs=BigInt(scale[1])*units[scale[2]],windowFs=16000000000000n,now=BigInt(current.tick),base=current.signals;
  const seen=new Map();let anchor=-1,previous=-1;
- for(let i=index;i>=0;i--){
+ for(let i=index;i>=Math.max(0,index-8192);i--){
   const f=frames[i],s=f.signals;
   if((now-BigInt(f.tick))*tickFs>windowFs||s.switches!==base.switches||s.buttons!==base.buttons)break;
   if(!/^[01]{4}$/.test(s.anodes))return null;
   const active=[0,1,2,3].filter(d=>bit(s.anodes,d)==="0");
-  if(active.length===0)continue;
+  if(active.length===0){if(i===index&&index>0&&now-BigInt(frames[i-1].tick)>windowFs/tickFs)return null;continue;}
   if(active.length!==1||!/^[01]{8}$/.test(s.segments))return null;
   const d=active[0];
   if(d===previous)continue;

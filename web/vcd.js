@@ -2,8 +2,9 @@ import {PORTS,unknown} from "./trace.js";
 // Bounded digital VCD parser. Each signal stores transitions independently.
 export function parseVCD(text,mapping={}){
  if(typeof text!=="string"||text.length>16*1024*1024)throw Error("VCD exceeds size limit");
- if(!mapping||typeof mapping!=="object"||Array.isArray(mapping)||Object.keys(mapping).some(k=>!(k in PORTS)))throw Error("Invalid board mapping");
+ if(!mapping||typeof mapping!=="object"||Array.isArray(mapping)||Object.keys(mapping).some(k=>!Object.hasOwn(PORTS,k)))throw Error("Invalid board mapping");
  const tokens=text.match(/\S+/g)||[],scope=[],vars=new Map(),codes=new Map();
+ if(tokens.length>2000000)throw Error("VCD token limit exceeded");
  let i=0,scale="",ended=false;
  const section=()=>{const start=i;while(i<tokens.length&&tokens[i]!=="$end")i++;if(i===tokens.length)throw Error("Incomplete VCD header");return tokens.slice(start,i++);};
  while(i<tokens.length){const cmd=tokens[i++],p=section();
@@ -27,7 +28,7 @@ export function parseVCD(text,mapping={}){
  for(const [key,spec] of Object.entries(mapping)){
   if(typeof spec==="string"){const entry=vars.get(spec);if(!entry||entry.width!==PORTS[key])throw Error("Wrong width or unknown signal: "+spec);const list=byCode.get(entry.code)||[];list.push({key,entry,bit:null});byCode.set(entry.code,list);}
   else if(Array.isArray(spec)&&spec.length===PORTS[key]){
-   spec.forEach((path,bit)=>{if(path===null)return;if(typeof path!=="string")throw Error("Invalid bit mapping");const m=path.match(/^(.*)\[(-?\d+)\]$/),entry=vars.get(path)||vars.get(m?.[1]);if(!entry)throw Error("Unknown signal "+path);const n=vars.has(path)?(entry.width===1?0:-1):Math.abs(Number(m[2])-entry.left);if(n<0||n>=entry.width)throw Error("Invalid bit "+path);const list=byCode.get(entry.code)||[];list.push({key,entry,bit,n});byCode.set(entry.code,list);});
+   spec.forEach((path,bit)=>{if(path===null)return;if(typeof path!=="string")throw Error("Invalid bit mapping");const m=path.match(/^(.*)\[(-?\d+)\]$/),entry=vars.get(path)||vars.get(m?.[1]);if(!entry)throw Error("Unknown signal "+path);const requested=m?Number(m[2]):NaN;const n=vars.has(path)?(entry.width===1?0:-1):requested>=Math.min(entry.left,entry.right)&&requested<=Math.max(entry.left,entry.right)?Math.abs(requested-entry.left):-1;if(n<0||n>=entry.width)throw Error("Invalid bit "+path);const list=byCode.get(entry.code)||[];list.push({key,entry,bit,n});byCode.set(entry.code,list);});
   }else throw Error("Invalid mapping for "+key);
  }
  function flush(){if(frames.length===0||Object.keys(PORTS).some(k=>frames.at(-1).signals[k]!==state[k])){if(frames.length>=20000)throw Error("Board frame limit exceeded");frames.push({tick:String(tick),signals:{...state}});}}

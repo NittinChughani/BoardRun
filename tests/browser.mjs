@@ -1,3 +1,4 @@
+import {waitForCondition} from "./wait-condition.mjs";
 import assert from "node:assert/strict";
 import {spawn} from "node:child_process";
 import {mkdir,readFile,writeFile} from "node:fs/promises";
@@ -32,7 +33,7 @@ let browser;
 try{
   for(let i=0;i<50;i++){try{if((await fetch("http://127.0.0.1:8765/web/")).ok)break;}catch{}await new Promise(r=>setTimeout(r,100));}
   browser=await chromium.launch({args:["--use-angle=swiftshader","--enable-unsafe-swiftshader"]});
-  const page=await browser.newPage({viewport:{width:1280,height:800}});
+  const page=await browser.newPage({viewport:{width:1280,height:800},serviceWorkers:"block"});
   const errors=[];page.on("pageerror",e=>errors.push(e.message));
   // Gate the real startup module to inspect static placeholders before hydration.
   let releaseBoot;
@@ -63,23 +64,24 @@ try{
   }finally{releaseBoot();}
   await page.locator("#board-svg").waitFor();
   assert.equal(await page.title(),"BoardRun | Virtual FPGA Board Simulator");
-  assert.equal(await page.locator('link[rel="icon"]').getAttribute("href"),"./favicon.png?v=0.8.5");
+  assert.equal(await page.locator('link[rel="icon"]').getAttribute("href"),"./favicon.png?v=0.9.0");
   assert.equal(await page.evaluate(async()=>{const image=new Image();image.src=document.querySelector('link[rel="icon"]').href;await image.decode();return image.naturalWidth;}),48);
   assert.equal(await page.evaluate(async()=>{const image=new Image();image.src="./boardrun-logo.webp";await image.decode();return image.naturalWidth;}),128);
   await page.unroute("**/viewer.js*",holdViewer);
-  await page.waitForFunction(()=>document.querySelector("#wave-loading").dataset.loading==="false");
+  await waitForCondition(page,()=>document.querySelector("#wave-loading").dataset.loading==="false");
   assert.equal(await page.locator("#board-boot,#code-boot,.boot-file,.boot-tab").count(),0);
   assert.equal(await page.locator("#wave-loading .skeleton-wave").isHidden(),true);
   // A fresh starter must drive a real zero before any interaction.
-  await page.waitForFunction(()=>document.querySelector("#live-info").textContent.startsWith("Browser RTL")&&document.querySelector("#signal-segments").textContent==="11000000",{},{timeout:45000});
+  await waitForCondition(page,()=>document.querySelector("#live-info").textContent.startsWith("Browser RTL")&&document.querySelector("#signal-segments").textContent==="11000000",{},{timeout:45000});
   assert.equal(await page.locator("#board-segment-0-0").getAttribute("data-state"),"1");
   assert.equal(await page.locator("#board-segment-0-6").getAttribute("data-state"),"0");
   assert.equal(await page.locator("#board-display-status").getAttribute("visibility"),"hidden");
+  assert.match(await page.locator("#live-info").textContent(),/persistent state/);
   // Use real pointer input (including labels), not the debug latch.
   await page.locator("#board-switch-0 text").click();
   await page.locator("#board-switch-1 text").click();
   await page.locator("#board-switch-4 text").click();
-  await page.waitForFunction(()=>document.querySelector("#live-info").textContent.startsWith("Browser RTL")&&document.querySelector("#signal-switches").textContent==="00010011",{},{timeout:45000});
+  await waitForCondition(page,()=>document.querySelector("#live-info").textContent.startsWith("Browser RTL")&&document.querySelector("#signal-switches").textContent==="00010011",{},{timeout:45000});
   assert.equal(await page.locator("#signal-segments").textContent(),"10110000");
   assert.equal(await page.locator("#board-segment-0-6").getAttribute("data-state"),"1");
   const btnLabel=page.locator("#board-button-0 text");
@@ -87,15 +89,15 @@ try{
   const pt=await btnLabel.boundingBox();await page.mouse.move(pt.x+pt.width/2,pt.y+pt.height/2);
   await page.mouse.down();
   try{
-    await page.waitForFunction(()=>document.querySelector("#live-info").textContent.startsWith("Browser RTL")&&document.querySelector("#signal-buttons").textContent==="0001",{},{timeout:45000});
+    await waitForCondition(page,()=>document.querySelector("#live-info").textContent.startsWith("Browser RTL")&&document.querySelector("#signal-buttons").textContent==="0001",{},{timeout:45000});
     assert.equal(await page.locator("#signal-segments").textContent(),"11111001");
     assert.equal(await page.locator("#board-segment-0-0").getAttribute("data-state"),"0");
     assert.equal(await page.locator("#board-segment-0-1").getAttribute("data-state"),"1");
   }finally{await page.mouse.up();}
-  await page.waitForFunction(()=>document.querySelector("#live-info").textContent.startsWith("Browser RTL")&&document.querySelector("#signal-buttons").textContent==="0000",{},{timeout:45000});
+  await waitForCondition(page,()=>document.querySelector("#live-info").textContent.startsWith("Browser RTL")&&document.querySelector("#signal-buttons").textContent==="0000",{},{timeout:45000});
   assert.equal(await page.locator("#signal-segments").textContent(),"10110000");
   await page.locator("#live-reset").click();
-  await page.waitForFunction(()=>document.querySelector("#live-info").textContent.startsWith("Browser RTL")&&document.querySelector("#signal-leds").textContent==="00000000",{},{timeout:45000});
+  await waitForCondition(page,()=>document.querySelector("#live-info").textContent.startsWith("Browser RTL")&&document.querySelector("#signal-leds").textContent==="00000000",{},{timeout:45000});
   assert.equal(await page.locator("#editor-name").isVisible(),false);
   assert.equal(await page.locator("#manual-inputs").evaluate(e=>e.open),false);
   assert.equal(await page.locator("#live-switches").isVisible(),false);
@@ -172,7 +174,7 @@ try{
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   await page.setViewportSize({width:1280,height:800});
   assert.equal(await page.locator("#update-card").isHidden(),true);
-  await page.route("**/release.json*",route=>route.fulfill({json:{version:"0.8.6",summary:"Test update"}}));
+  await page.route("**/release.json*",route=>route.fulfill({json:{version:"0.9.1",summary:"Test update"}}));
   await page.evaluate(()=>window.dispatchEvent(new Event("focus")));
   await page.locator("#update-card").waitFor({state:"visible"});
   assert.equal(await page.locator("#update-title").textContent(),"BoardRun update available");
@@ -180,26 +182,26 @@ try{
   const toast=await page.locator("#update-card").boundingBox();assert.ok(toast.width<=360&&Math.abs(toast.x+toast.width-1260)<2&&Math.abs(toast.y+toast.height-780)<2);
   // Click the real refresh action. The mock server still serves this build,
   // so the requested version is pending rather than falsely marked installed.
-  await Promise.all([page.waitForURL(/release=0\.8\.6.*refresh=/),page.locator("#update-action").click()]);
+  await Promise.all([page.waitForURL(/release=0\.9\.1.*refresh=/),page.locator("#update-action").click()]);
   await page.locator("#board-svg").waitFor();
   await page.locator("#update-retry").waitFor({state:"visible"});
-  assert.equal(await page.locator("#workspace-version").textContent(),"v0.8.5");
+  assert.equal(await page.locator("#workspace-version").textContent(),"v0.9.0");
   await page.evaluate(()=>window.dispatchEvent(new Event("focus")));
   assert.equal(await page.locator("#update-card").isHidden(),true);
   await page.reload();
   await page.locator("#update-retry").waitFor({state:"visible"});
   assert.equal(await page.locator("#update-card").isHidden(),true);
   await page.unroute("**/release.json*");
-  await page.route("**/release.json*",route=>route.fulfill({json:{version:"0.8.7",summary:"Next release"}}));
+  await page.route("**/release.json*",route=>route.fulfill({json:{version:"0.9.2",summary:"Next release"}}));
   await page.evaluate(()=>window.dispatchEvent(new Event("focus")));
   await page.locator("#update-card").waitFor({state:"visible"});
   await page.locator("#update-dismiss").click();
   assert.equal(await page.locator("#update-card").isHidden(),true);
   await page.unroute("**/release.json*");
-  assert.ok(await page.evaluate(()=>[...document.scripts].filter(s=>s.type==="module").every(s=>s.src.includes("?v=0.8.5"))));
-  assert.ok(await page.evaluate(()=>performance.getEntriesByType("resource").some(e=>e.name.includes("/release.js?v=0.8.5"))));
-  await page.evaluate(()=>sessionStorage.setItem("boardrun.update.v2",JSON.stringify({pending:"0.8.5",dismissed:null})));
-  await page.goto("http://127.0.0.1:8765/web/?release=0.8.5");
+  assert.ok(await page.evaluate(()=>[...document.scripts].filter(s=>s.type==="module").every(s=>s.src.includes("?v=0.9.0"))));
+  assert.ok(await page.evaluate(()=>performance.getEntriesByType("resource").some(e=>e.name.includes("/release.js?v=0.9.0"))));
+  await page.evaluate(()=>sessionStorage.setItem("boardrun.update.v2",JSON.stringify({pending:"0.9.0",dismissed:null})));
+  await page.goto("http://127.0.0.1:8765/web/?release=0.9.0");
   await page.locator("#board-svg").waitFor();
   assert.equal(await page.locator("#update-retry").isHidden(),true);
   assert.equal(await page.locator("#update-card").isHidden(),true);
@@ -210,7 +212,7 @@ try{
   const slowEngine=async route=>{await new Promise(resolve=>setTimeout(resolve,850));await route.continue();};
   await page.context().route("**/engine/*.wasm",slowEngine);
   await page.locator("#editor-run").click();
-  await page.waitForFunction(()=>document.querySelector("#console-loading").dataset.loading==="true");
+  await waitForCondition(page,()=>document.querySelector("#console-loading").dataset.loading==="true");
   assert.equal(await page.locator("#signals").getAttribute("aria-busy"),"true");
   assert.equal(await page.locator("#wave-loading").getAttribute("data-loading"),"true");
   assert.equal(await page.locator("#wave-loading .sk-wave-lane").count(),3);
@@ -222,7 +224,7 @@ try{
   await page.emulateMedia({reducedMotion:"reduce"});
   assert.equal(await page.locator("#console-loading .skeleton-lines i").first().evaluate(e=>getComputedStyle(e).animationName),"none");
   await page.emulateMedia({reducedMotion:"no-preference"});
-  await page.waitForFunction(()=>!document.querySelector("#editor-run").disabled,{},{timeout:45000});
+  await waitForCondition(page,()=>!document.querySelector("#editor-run").disabled,{},{timeout:45000});
   await page.context().unroute("**/engine/*.wasm",slowEngine);
   assert.equal(await page.locator("#console-loading").getAttribute("data-loading"),"false");
   assert.equal(await page.locator("#signals").getAttribute("aria-busy"),"false");
@@ -234,14 +236,14 @@ try{
   // A real elaboration failure must remain an error, not a successful run.
   await page.locator("#editor-top").fill("missing_boardrun_root");
   await page.locator("#editor-run").click();
-  await page.waitForFunction(()=>!document.querySelector("#editor-run").disabled,{},{timeout:45000});
+  await waitForCondition(page,()=>!document.querySelector("#editor-run").disabled,{},{timeout:45000});
   assert.match(await page.locator("#editor-status").textContent(),/^Compilation failed/);
   assert.match(await page.locator("#editor-console").textContent(),/Unable to find the root module/);
   assert.equal(await page.locator("#console-loading .skeleton-lines").isHidden(),true);
   assert.equal(await page.locator("#wave-loading").getAttribute("data-loading"),"false");
   await page.locator("#editor-top").fill("nexys2_tb");
   await page.locator("#editor-run").click();
-  await page.waitForFunction(()=>!document.querySelector("#editor-run").disabled,{},{timeout:45000});
+  await waitForCondition(page,()=>!document.querySelector("#editor-run").disabled,{},{timeout:45000});
   assert.match(await page.locator("#editor-status").textContent(),/^Simulation completed\./);
   await page.locator("#scrub").evaluate(el=>{el.value=el.max;el.dispatchEvent(new Event("input"));});
   assert.equal(await page.locator("#signal-leds").textContent(),"11111100");
@@ -250,16 +252,16 @@ try{
   assert.equal(await page.locator("#board-switch-0").getAttribute("aria-pressed"),"true");
   assert.equal(await page.locator("#live-switches button").first().getAttribute("aria-pressed"),"true");
   await page.locator("#live-reset").click();
-  await page.waitForFunction(()=>document.querySelector("#signal-leds").textContent==="00000000",{},{timeout:45000});
+  await waitForCondition(page,()=>document.querySelector("#signal-leds").textContent==="00000000",{},{timeout:45000});
   assert.equal(await page.locator("#signal-segments").textContent(),"11000000");
   await page.locator("#board-switch-0").click();
-  await page.waitForFunction(()=>document.querySelector("#signal-leds").textContent==="00000001",{},{timeout:45000});
+  await waitForCondition(page,()=>document.querySelector("#signal-leds").textContent==="00000001",{},{timeout:45000});
   assert.equal(await page.locator("#board-led-0").getAttribute("data-state"),"1");
   await page.locator("#manual-inputs summary").click();
   await page.locator("#button-latch").check();
   await page.locator("#manual-inputs summary").click();
   await page.locator("#board-button-0").press("Enter");
-  await page.waitForFunction(()=>document.querySelector("#signal-leds").textContent==="11111110",{},{timeout:45000});
+  await waitForCondition(page,()=>document.querySelector("#signal-leds").textContent==="11111110",{},{timeout:45000});
   assert.equal(await page.locator("#board-button-0").getAttribute("aria-pressed"),"true");
   assert.equal(await page.locator("#board-led-0").getAttribute("data-state"),"0");
   assert.equal(await page.evaluate(()=>document.querySelector(".workspace").nextElementSibling.id),"board-controls");
@@ -308,7 +310,7 @@ try{
   await page.getByRole("button",{name:"custom.sv",exact:true}).click();
   assert.equal(await page.locator("#editor-code").inputValue(),"module custom; endmodule");
   await page.locator("#demo").click();
-  await page.waitForFunction(()=>document.querySelector("#status").textContent.startsWith("Trace loaded"));
+  await waitForCondition(page,()=>document.querySelector("#status").textContent.startsWith("Trace loaded"));
   await page.locator("#scrub").evaluate(el=>{el.value=el.max;el.dispatchEvent(new Event("input"));});
   assert.equal(await page.locator("#signal-leds").textContent(),"11111100");
   assert.equal(await page.locator("#signal-segments").textContent(),"11000000");
@@ -320,7 +322,7 @@ try{
   assert.equal(await page.locator("#scene canvas").count(),0);
   assert.equal(await page.locator("#board-svg").getAttribute("viewBox"),"0 0 472 325");
   await page.locator("#file").setInputFiles({name:"invalid.json",mimeType:"application/json",buffer:Buffer.from("{}")});
-  await page.waitForFunction(()=>document.querySelector("#status").textContent==="Invalid Nexys2 trace");
+  await waitForCondition(page,()=>document.querySelector("#status").textContent==="Invalid Nexys2 trace");
   assert.equal(await page.locator("#signal-leds").textContent(),"11111100");
   await page.getByRole("button",{name:"nexys2_demo.v",exact:true}).click();
   await page.locator("#editor-code").fill("module counter(input clk,input reset,output reg [3:0] count);\nalways @(posedge clk or posedge reset) if(reset) count<=0; else count<=count+1'b1;\nendmodule");
@@ -328,7 +330,7 @@ try{
   await page.locator("#editor-code").fill("`timescale 1ns/1ps\nmodule counter_tb;\nreg clk=0; reg reset=1; wire [3:0] count; wire [7:0] led={4'b0000,count};\ncounter dut(clk,reset,count);\nalways #10 clk=~clk;\ninitial begin $dumpfile(\"wave.vcd\"); $dumpvars(0,counter_tb); #20 reset=0; #340; $finish; end\nendmodule");
   await page.locator("#editor-top").fill("counter_tb");
   await page.locator("#editor-run").click();
-  await page.waitForFunction(()=>!document.querySelector("#editor-run").disabled,{},{timeout:45000});
+  await waitForCondition(page,()=>!document.querySelector("#editor-run").disabled,{},{timeout:45000});
   assert.match(await page.locator("#editor-status").textContent(),/Auto-mapped/);
   assert.deepEqual(JSON.parse(await page.locator("#editor-map").inputValue()),{leds:"counter_tb.led",clock:"counter_tb.clk"});
   await page.locator("#scrub").evaluate(el=>{el.value=el.max;el.dispatchEvent(new Event("input"));});
@@ -342,34 +344,34 @@ try{
   // The old demo DUT no longer exists. A failed live simulation must not freeze inputs.
   await page.locator("#board-switch-0").click();
   assert.equal(await page.locator("#board-switch-0").getAttribute("aria-pressed"),"true");
-  await page.waitForFunction(()=>document.querySelector("#live-info").textContent.includes("circuit not simulated"),{},{timeout:45000});
+  await waitForCondition(page,()=>document.querySelector("#live-info").textContent.includes("circuit not simulated"),{},{timeout:45000});
   assert.equal(await page.locator("#signal-leds").textContent(),"xxxxxxxx");
   assert.match(await page.locator("#board-connection").textContent(),/circuit not simulated/);
   assert.equal(await page.locator("#live-switches button").first().getAttribute("aria-pressed"),"true");
   await page.locator("#board-switch-0").click();
-  await page.waitForFunction(()=>document.querySelector("#board-switch-0").getAttribute("aria-disabled")==="false",{},{timeout:45000});
+  await waitForCondition(page,()=>document.querySelector("#board-switch-0").getAttribute("aria-disabled")==="false",{},{timeout:45000});
   assert.equal(await page.locator("#board-switch-0").getAttribute("aria-pressed"),"false");
   // Configure the actual counter DUT. BTN0 drives reset; the four output bits are zero-extended.
   await page.getByText("Browser board design",{exact:true}).click();
   await page.locator("#live-top").fill("counter");
   await page.locator("#live-map").fill(JSON.stringify({clock:"clk",buttons:"reset",leds:"count"}));
   await page.locator("#live-start").click();
-  await page.waitForFunction(()=>document.querySelector("#live-info").textContent.startsWith("Browser RTL"),{},{timeout:45000});
+  await waitForCondition(page,()=>document.querySelector("#live-info").textContent.startsWith("Browser RTL"),{},{timeout:45000});
   await page.locator("#board-button-0").click();
-  await page.waitForFunction(()=>document.querySelector("#signal-leds").textContent==="00000000",{},{timeout:45000});
+  await waitForCondition(page,()=>document.querySelector("#signal-leds").textContent==="00000000",{},{timeout:45000});
   await page.locator("#board-button-0").click();
-  await page.waitForFunction(()=>document.querySelector("#live-info").textContent.startsWith("Browser RTL")&&document.querySelector("#signal-buttons").textContent==="0000",{},{timeout:45000});
+  await waitForCondition(page,()=>document.querySelector("#live-info").textContent.startsWith("Browser RTL")&&document.querySelector("#signal-buttons").textContent==="0000",{},{timeout:45000});
   assert.equal(await page.locator("#signal-leds").textContent(),"00000000");
   await page.locator("#board-switch-0").click();
-  await page.waitForFunction(()=>document.querySelector("#live-info").textContent.startsWith("Browser RTL")&&document.querySelector("#signal-switches").textContent==="00000001",{},{timeout:45000});
+  await waitForCondition(page,()=>document.querySelector("#live-info").textContent.startsWith("Browser RTL")&&document.querySelector("#signal-switches").textContent==="00000001",{},{timeout:45000});
   assert.equal(await page.locator("#signal-leds").textContent(),"00000000");
   await page.locator("#live-step").click();
-  await page.waitForFunction(()=>document.querySelector("#signal-leds").textContent==="00000001",{},{timeout:45000});
+  await waitForCondition(page,()=>document.querySelector("#signal-leds").textContent==="00000001",{},{timeout:45000});
   assert.equal(await page.locator("#board-switch-0").getAttribute("aria-pressed"),"true");
   await page.getByText("Project settings",{exact:true}).click();
   await page.locator("#editor-wave").fill("missing.vcd");
   await page.locator("#editor-run").click();
-  await page.waitForFunction(()=>!document.querySelector("#editor-run").disabled,{},{timeout:45000});
+  await waitForCondition(page,()=>!document.querySelector("#editor-run").disabled,{},{timeout:45000});
   assert.equal(await page.locator("#signal-leds").textContent(),"xxxxxxxx");
   assert.equal(await page.locator("#board-led-0").getAttribute("data-state"),"x");
   assert.equal(await page.locator("#play").isDisabled(),true);
@@ -385,7 +387,7 @@ try{
   await page.locator("#editor-wave").fill("wave.vcd");
   await page.locator("#editor-map").fill("{\"switches\":\"counter_tb.sw\",\"buttons\":\"counter_tb.btn\",\"clock\":\"counter_tb.clk\",\"leds\":\"counter_tb.led\",\"segments\":\"counter_tb.seg\",\"anodes\":\"counter_tb.an\"}");
   await page.locator("#editor-run").click();
-  await page.waitForFunction(()=>!document.querySelector("#editor-run").disabled,{},{timeout:45000});
+  await waitForCondition(page,()=>!document.querySelector("#editor-run").disabled,{},{timeout:45000});
   assert.match(await page.locator("#editor-status").textContent(),/^Simulation completed/,await page.locator("#editor-console").textContent());
   await page.locator("#scrub").evaluate(el=>{el.value=31;el.dispatchEvent(new Event("input"));});
   assert.equal(await page.locator("#signal-leds").textContent(),"00001111");
@@ -397,19 +399,19 @@ try{
   // A saved scalar-counter configuration must recover when the full board design replaces it.
   await page.locator("#live-map").fill(JSON.stringify({clock:"clk",buttons:"reset",leds:"count"}));
   await page.locator("#live-reset").click();
-  await page.waitForFunction(()=>document.querySelector("#live-info").textContent.startsWith("Browser RTL"),{},{timeout:45000});
+  await waitForCondition(page,()=>document.querySelector("#live-info").textContent.startsWith("Browser RTL"),{},{timeout:45000});
   assert.equal(JSON.parse(await page.locator("#live-map").inputValue()).segments,"seg");
   await page.locator("#board-connect").click();
-  await page.waitForFunction(()=>document.querySelector("#live-info").textContent.startsWith("Browser RTL"),{},{timeout:45000});
+  await waitForCondition(page,()=>document.querySelector("#live-info").textContent.startsWith("Browser RTL"),{},{timeout:45000});
   await page.locator("#board-button-0").click();
-  await page.waitForFunction(()=>document.querySelector("#signal-leds").textContent==="00000000",{},{timeout:45000});
+  await waitForCondition(page,()=>document.querySelector("#signal-leds").textContent==="00000000",{},{timeout:45000});
   await page.locator("#board-button-0").click();
-  await page.waitForFunction(()=>document.querySelector("#board-button-0").getAttribute("aria-disabled")==="false",{},{timeout:45000});
+  await waitForCondition(page,()=>document.querySelector("#board-button-0").getAttribute("aria-disabled")==="false",{},{timeout:45000});
   await page.locator("#board-switch-0").click();
-  await page.waitForFunction(()=>document.querySelector("#live-info").textContent.startsWith("Browser RTL")&&document.querySelector("#signal-switches").textContent==="00000001",{},{timeout:45000});
+  await waitForCondition(page,()=>document.querySelector("#live-info").textContent.startsWith("Browser RTL")&&document.querySelector("#signal-switches").textContent==="00000001",{},{timeout:45000});
   assert.equal(await page.locator("#signal-leds").textContent(),"00000000");
   await page.locator("#live-step").click();
-  await page.waitForFunction(()=>document.querySelector("#signal-leds").textContent==="00000001",{},{timeout:45000});
+  await waitForCondition(page,()=>document.querySelector("#signal-leds").textContent==="00000001",{},{timeout:45000});
   assert.equal(await page.locator("#signal-segments").textContent(),"11111001");
   assert.match(await page.locator("#board-connection").textContent(),/Browser RTL/);
   assert.equal(await page.locator("#board-segment-0-0").getAttribute("data-state"),"0");
@@ -419,13 +421,13 @@ try{
   assert.equal(await page.locator("#board-switch-2").getAttribute("aria-pressed"),"true");
   assert.equal(await page.locator("#board-switch-1").getAttribute("aria-pressed"),"false");
   assert.equal(await page.locator("#board-switch-0").getAttribute("aria-disabled"),"false");
-  await page.waitForFunction(()=>document.querySelector("#live-info").textContent.startsWith("Browser RTL")&&document.querySelector("#signal-switches").textContent==="00000101",{},{timeout:45000});
+  await waitForCondition(page,()=>document.querySelector("#live-info").textContent.startsWith("Browser RTL")&&document.querySelector("#signal-switches").textContent==="00000101",{},{timeout:45000});
   assert.equal(await page.locator("#signal-leds").textContent(),"00000001"); // switch changes do not clock the counter
   assert.equal(await page.locator("#signal-segments").textContent(),"11111001"); // hex 1
   assert.match(await page.locator("#live-info").textContent(),/compiled design reused/);
   // Rapid repeated clock clicks are not dropped.
   await page.evaluate(()=>{for(let i=0;i<20;i++)document.getElementById("live-step").click();});
-  await page.waitForFunction(()=>document.querySelector("#live-info").textContent.startsWith("Browser RTL"),{},{timeout:45000});
+  await waitForCondition(page,()=>document.querySelector("#live-info").textContent.startsWith("Browser RTL"),{},{timeout:45000});
   assert.equal(await page.locator("#signal-leds").textContent(),"00000101"); // (1 + 20) mod 16
   assert.equal(await page.locator("#signal-segments").textContent(),"10010010"); // hex 5
   await page.reload();
@@ -438,7 +440,7 @@ try{
   // Load the new switch-driven example without changing the earlier counter tests.
   page.once("dialog",d=>d.accept());
   await page.locator("#editor-switch-demo").click();
-  await page.waitForFunction(()=>document.querySelector("#live-info").textContent.startsWith("Browser RTL")&&document.querySelector("#signal-leds").textContent==="00000000",{},{timeout:45000});
+  await waitForCondition(page,()=>document.querySelector("#live-info").textContent.startsWith("Browser RTL")&&document.querySelector("#signal-leds").textContent==="00000000",{},{timeout:45000});
   assert.equal(await page.locator("#live-top").inputValue(),"switch_display");
   const decoder=["11000000","11111001","10100100","10110000","10011001","10010010","10000010","11111000","10000000","10010000","10001000","10000011","11000110","10100001","10000110","10001110"];
   assert.equal(await page.locator("#signal-segments").textContent(),decoder[0]);
@@ -446,7 +448,7 @@ try{
   for(const value of [1,0,1,3,2,0]){
     const old=Number.parseInt(await page.locator("#signal-switches").textContent(),2);
     await page.locator("#board-switch-"+Math.log2(old^value)).click();
-    await page.waitForFunction(value=>document.querySelector("#live-info").textContent.startsWith("Browser RTL")&&document.querySelector("#signal-switches").textContent===value.toString(2).padStart(8,"0"),value,{timeout:45000});
+    await waitForCondition(page,value=>document.querySelector("#live-info").textContent.startsWith("Browser RTL")&&document.querySelector("#signal-switches").textContent===value.toString(2).padStart(8,"0"),value,{timeout:45000});
     assert.equal(await page.locator("#signal-leds").textContent(),value.toString(2).padStart(8,"0"));
     assert.equal(await page.locator("#signal-segments").textContent(),decoder[value]);
     assert.match(await page.locator("#live-info").textContent(),/0 clock pulses/);
@@ -455,29 +457,29 @@ try{
   for(let i=1;i<16;i++){
     const value=i^(i>>1),bit=Math.log2(previous^value);
     await page.locator("#board-switch-"+bit).click();
-    await page.waitForFunction(value=>document.querySelector("#live-info").textContent.startsWith("Browser RTL")&&document.querySelector("#signal-leds").textContent===value.toString(2).padStart(8,"0"),value,{timeout:45000});
+    await waitForCondition(page,value=>document.querySelector("#live-info").textContent.startsWith("Browser RTL")&&document.querySelector("#signal-leds").textContent===value.toString(2).padStart(8,"0"),value,{timeout:45000});
     assert.equal(await page.locator("#signal-segments").textContent(),decoder[value]);
     previous=value;
   }
   // All eight ON: FF on LEDs, F on the selected nibble.
   await page.evaluate(()=>{for(let i=0;i<8;i++){const sw=document.getElementById("board-switch-"+i);if(sw.getAttribute("aria-pressed")==="false")sw.dispatchEvent(new MouseEvent("click",{bubbles:true}));}});
-  await page.waitForFunction(()=>document.querySelector("#live-info").textContent.startsWith("Browser RTL")&&document.querySelector("#signal-leds").textContent==="11111111",{},{timeout:45000});
+  await waitForCondition(page,()=>document.querySelector("#live-info").textContent.startsWith("Browser RTL")&&document.querySelector("#signal-leds").textContent==="11111111",{},{timeout:45000});
   assert.equal(await page.locator("#signal-segments").textContent(),decoder[15]);
   await page.locator("#board-switch-0").click();
-  await page.waitForFunction(()=>document.querySelector("#signal-leds").textContent==="11111110",{},{timeout:45000});
+  await waitForCondition(page,()=>document.querySelector("#signal-leds").textContent==="11111110",{},{timeout:45000});
   assert.equal(await page.locator("#signal-segments").textContent(),decoder[14]);
   await page.locator("#board-button-0").click();
-  await page.waitForFunction(()=>document.querySelector("#signal-buttons").textContent==="0001",{},{timeout:45000});
+  await waitForCondition(page,()=>document.querySelector("#signal-buttons").textContent==="0001",{},{timeout:45000});
   assert.equal(await page.locator("#signal-segments").textContent(),decoder[15]);
   await page.locator("#board-switch-7").click();
-  await page.waitForFunction(()=>document.querySelector("#signal-leds").textContent==="01111110",{},{timeout:45000});
+  await waitForCondition(page,()=>document.querySelector("#signal-leds").textContent==="01111110",{},{timeout:45000});
   assert.equal(await page.locator("#signal-segments").textContent(),decoder[7]);
   await page.locator("#live-step").click();
-  await page.waitForFunction(()=>document.querySelector("#live-info").textContent.startsWith("Browser RTL"),{},{timeout:45000});
+  await waitForCondition(page,()=>document.querySelector("#live-info").textContent.startsWith("Browser RTL"),{},{timeout:45000});
   assert.equal(await page.locator("#signal-leds").textContent(),"01111110");
   assert.equal(await page.locator("#signal-segments").textContent(),decoder[7]);
   await page.locator("#editor-run").click();
-  await page.waitForFunction(()=>!document.querySelector("#editor-run").disabled,{},{timeout:45000});
+  await waitForCondition(page,()=>!document.querySelector("#editor-run").disabled,{},{timeout:45000});
   assert.match(await page.locator("#editor-status").textContent(),/^Simulation completed/);
   assert.match(await page.locator("#editor-console").textContent(),/All 256 switch combinations passed/);
   await page.locator("#mode-lab").click();
@@ -515,18 +517,18 @@ try{
   await page.locator("#live-top").fill("pin_example");
   await page.locator("#live-map").fill(JSON.stringify({switches:["a","b",null,null,null,null,null,null],leds:["y","z",null,null,null,null,null,null]}));
   await page.locator("#live-start").click();
-  await page.waitForFunction(()=>document.querySelector("#signal-leds").textContent==="xxxxxx00",{},{timeout:45000});
+  await waitForCondition(page,()=>document.querySelector("#signal-leds").textContent==="xxxxxx00",{},{timeout:45000});
   await page.locator("#board-switch-0").click();
-  await page.waitForFunction(()=>document.querySelector("#signal-leds").textContent==="xxxxxx10",{},{timeout:45000});
+  await waitForCondition(page,()=>document.querySelector("#signal-leds").textContent==="xxxxxx10",{},{timeout:45000});
   await page.locator("#board-switch-1").click();
-  await page.waitForFunction(()=>document.querySelector("#signal-leds").textContent==="xxxxxx01",{},{timeout:45000});
+  await waitForCondition(page,()=>document.querySelector("#signal-leds").textContent==="xxxxxx01",{},{timeout:45000});
   // Restore mobile viewport and verify keyboard access to the optional input group.
   await page.setViewportSize({width:320,height:640});
   await page.locator("#mobile-board").click();
   await page.locator("#manual-inputs summary").click();
   assert.equal(await page.getByRole("button",{name:"SW0",exact:true}).isVisible(),true);
   await page.getByRole("button",{name:"SW0",exact:true}).click();
-  await page.waitForFunction(()=>document.querySelector("#signal-leds").textContent==="xxxxxx10",{},{timeout:45000});
+  await waitForCondition(page,()=>document.querySelector("#signal-leds").textContent==="xxxxxx10",{},{timeout:45000});
   await page.locator("#manual-inputs summary").click();
   // User verification circuit: actual asynchronous reset, up/down direction and explicit clock pulses.
   await page.setViewportSize({width:1280,height:800});
@@ -539,39 +541,39 @@ try{
   await page.locator("#live-top").fill("up_down_counter");
   await page.locator("#live-map").fill(JSON.stringify({switches:"sw",buttons:"btn",clock:"clk",leds:"led",segments:"seg",anodes:"an"}));
   await page.locator("#live-start").click();
-  await page.waitForFunction(()=>document.querySelector("#live-info").textContent.startsWith("Browser RTL"),{},{timeout:45000});
+  await waitForCondition(page,()=>document.querySelector("#live-info").textContent.startsWith("Browser RTL"),{},{timeout:45000});
   await page.locator("#board-button-0").click();
-  await page.waitForFunction(()=>document.querySelector("#signal-leds").textContent==="00000000",{},{timeout:45000});
+  await waitForCondition(page,()=>document.querySelector("#signal-leds").textContent==="00000000",{},{timeout:45000});
   await page.locator("#board-button-0").click();
-  await page.waitForFunction(()=>document.querySelector("#live-info").textContent.startsWith("Browser RTL")&&document.querySelector("#signal-buttons").textContent==="0000",{},{timeout:45000});
+  await waitForCondition(page,()=>document.querySelector("#live-info").textContent.startsWith("Browser RTL")&&document.querySelector("#signal-buttons").textContent==="0000",{},{timeout:45000});
   for(let i=1;i<=3;i++){
     await page.locator("#live-step").click();
-    await page.waitForFunction(i=>document.querySelector("#signal-leds").textContent===i.toString(2).padStart(8,"0"),i,{timeout:45000});
+    await waitForCondition(page,i=>document.querySelector("#signal-leds").textContent===i.toString(2).padStart(8,"0"),i,{timeout:45000});
   }
   assert.equal(await page.locator("#signal-segments").textContent(),"10110000");
   await page.locator("#board-switch-0").click();
-  await page.waitForFunction(()=>document.querySelector("#live-info").textContent.startsWith("Browser RTL")&&document.querySelector("#signal-switches").textContent==="00000001",{},{timeout:45000});
+  await waitForCondition(page,()=>document.querySelector("#live-info").textContent.startsWith("Browser RTL")&&document.querySelector("#signal-switches").textContent==="00000001",{},{timeout:45000});
   assert.equal(await page.locator("#signal-leds").textContent(),"00000011");
   await page.locator("#live-step").click();
-  await page.waitForFunction(()=>document.querySelector("#signal-leds").textContent==="00000010",{},{timeout:45000});
+  await waitForCondition(page,()=>document.querySelector("#signal-leds").textContent==="00000010",{},{timeout:45000});
   await page.locator("#live-step").click();
-  await page.waitForFunction(()=>document.querySelector("#signal-leds").textContent==="00000001",{},{timeout:45000});
+  await waitForCondition(page,()=>document.querySelector("#signal-leds").textContent==="00000001",{},{timeout:45000});
   await page.locator("#manual-inputs summary").click();
   await page.locator("#button-latch").uncheck();
   await page.locator("#manual-inputs summary").click();
   const button=page.locator("#board-button-0");
   await button.focus();
   await page.keyboard.down("Space");
-  await page.waitForFunction(()=>document.querySelector("#live-info").textContent.startsWith("Browser RTL")&&document.querySelector("#signal-buttons").textContent==="0001",{},{timeout:45000});
+  await waitForCondition(page,()=>document.querySelector("#live-info").textContent.startsWith("Browser RTL")&&document.querySelector("#signal-buttons").textContent==="0001",{},{timeout:45000});
   assert.equal(await page.locator("#signal-leds").textContent(),"00000000");
   await page.keyboard.up("Space");
-  await page.waitForFunction(()=>document.querySelector("#live-info").textContent.startsWith("Browser RTL")&&document.querySelector("#signal-buttons").textContent==="0000",{},{timeout:45000});
+  await waitForCondition(page,()=>document.querySelector("#live-info").textContent.startsWith("Browser RTL")&&document.querySelector("#signal-buttons").textContent==="0000",{},{timeout:45000});
   assert.equal(await button.getAttribute("aria-pressed"),"false");
   await page.locator("#live-clock-run").click();
-  await page.waitForFunction(()=>document.querySelector("#signal-leds").textContent!=="00000000",{},{timeout:45000});
+  await waitForCondition(page,()=>document.querySelector("#signal-leds").textContent!=="00000000",{},{timeout:45000});
   await page.locator("#live-clock-run").click();
   assert.equal(await page.locator("#live-clock-run").getAttribute("aria-pressed"),"false");
-  await page.waitForFunction(()=>document.querySelector("#live-info").textContent.startsWith("Browser RTL"),{},{timeout:45000});
+  await waitForCondition(page,()=>document.querySelector("#live-info").textContent.startsWith("Browser RTL"),{},{timeout:45000});
   const paused=await page.locator("#signal-leds").textContent();
   await page.waitForTimeout(600);
   assert.equal(await page.locator("#signal-leds").textContent(),paused);
@@ -587,7 +589,7 @@ try{
   await page.locator("#editor-wave").fill("wave.vcd");
   await page.locator("#editor-map").fill(JSON.stringify({switches:"scan_tb.sw",buttons:"scan_tb.btn",clock:"scan_tb.clk",leds:"scan_tb.led",segments:"scan_tb.seg",anodes:"scan_tb.an"}));
   await page.locator("#editor-run").click();
-  await page.waitForFunction(()=>!document.querySelector("#editor-run").disabled,{},{timeout:45000});
+  await waitForCondition(page,()=>!document.querySelector("#editor-run").disabled,{},{timeout:45000});
   assert.match(await page.locator("#editor-status").textContent(),/^Simulation completed/);
   await page.locator("#scrub").evaluate(el=>{el.value=el.max;el.dispatchEvent(new Event("input"));});
   assert.equal(await page.locator("#board-svg").getAttribute("data-display-mode"),"scan");
@@ -602,16 +604,16 @@ try{
   await page.locator("#editor-code").fill("module short_display(input [7:0] sw,input btn0,output [6:0] seg,output [3:0] an); assign seg=btn0?7'h79:7'h30; assign an=4'b1110; endmodule");
   await page.locator("#live-top").fill("short_display");
   await page.locator("#board-connect").click();
-  await page.waitForFunction(()=>document.querySelector("#live-info").textContent.startsWith("Browser RTL")&&document.querySelector("#signal-segments").textContent==="10110000",{},{timeout:45000});
+  await waitForCondition(page,()=>document.querySelector("#live-info").textContent.startsWith("Browser RTL")&&document.querySelector("#signal-segments").textContent==="10110000",{},{timeout:45000});
   assert.equal(await page.locator("#board-segment-0-7").getAttribute("data-state"),"0");
   assert.equal(await page.locator("#board-segment-0-6").getAttribute("data-state"),"1");
   await page.locator("#board-button-0").focus();
   await page.keyboard.down("Space");
   try{
-    await page.waitForFunction(()=>document.querySelector("#live-info").textContent.startsWith("Browser RTL")&&document.querySelector("#signal-segments").textContent==="11111001",{},{timeout:45000});
+    await waitForCondition(page,()=>document.querySelector("#live-info").textContent.startsWith("Browser RTL")&&document.querySelector("#signal-segments").textContent==="11111001",{},{timeout:45000});
     assert.equal(await page.locator("#board-segment-0-7").getAttribute("data-state"),"0");
   }finally{await page.keyboard.up("Space");}
-  await page.waitForFunction(()=>document.querySelector("#live-info").textContent.startsWith("Browser RTL")&&document.querySelector("#signal-segments").textContent==="10110000",{},{timeout:45000});
+  await waitForCondition(page,()=>document.querySelector("#live-info").textContent.startsWith("Browser RTL")&&document.querySelector("#signal-segments").textContent==="10110000",{},{timeout:45000});
   await page.setViewportSize({width:320,height:640});
   await page.locator("#mobile-board").click();
   // The reduced-motion preference disables decorative motion without disabling controls.

@@ -1,14 +1,18 @@
 import {browserRun} from "./engine.js";
+import {hasPersistentRuntime,persistentSession,MAX_BATCH} from "./persistent.js";
 import {PORTS} from "./trace.js";
 import {bindBoardInput} from "./board.js";
+import {declaredDesigns} from "./ports.js";
 const INPUTS=new Set(["switches","buttons","clock"]);
 const BROWSER_LIMIT=512,LOCAL_LIMIT=128,MAX_CLOCK_PULSES=4096;
 const identifier=n=>typeof n==="string"&&/^[A-Za-z_][A-Za-z0-9_$]*$/.test(n);
-function buildWrapper(top,map,ports=null){
+export function buildWrapper(top,map,ports=null,token=null){
  if(!identifier(top)||top==="boardrun_live_wrapper"||!map||typeof map!=="object"||Array.isArray(map)||!Object.keys(map).length||Object.keys(map).some(k=>!Object.hasOwn(PORTS,k)))throw Error("Invalid DUT port mapping");
  const connections=[],names=new Set(),unused=[];
  function attach(port,signal){
   if(!identifier(port)||names.has(port))throw Error("Invalid or duplicate mapped DUT port: "+port);
+  const p=ports?.get(port);if(ports&&!p)throw Error("Mapped port not found: "+port);
+  const key=signal.split("[")[0];if(p&&p.direction!==(INPUTS.has(key)?"input":"output"))throw Error("Wrong port direction: "+port);
   names.add(port);connections.push("."+port+"("+signal+")");
  }
  for(const [key,value] of Object.entries(map)){
@@ -17,17 +21,36 @@ function buildWrapper(top,map,ports=null){
    value.forEach((port,bit)=>{
     const signal=PORTS[key]===1?key:key+"["+bit+"]";
     if(port!==null)attach(port,signal);
-    else if(!INPUTS.has(key))unused.push("assign "+signal+" = 1'bx;");
+    else if(!INPUTS.has(key))unused.push("assign "+signal+" = "+(key==="segments"&&bit===7&&value.slice(0,7).every(Boolean)?"1'b1":"1'bx")+";");
    });
   }else if(key==="segments"&&ports?.get(value)?.direction==="output"&&ports.get(value).width===7){
    // Nexys2 CA–CG are active low. A seven-bit DUT omits DP; leave DP off.
    attach(value,"segments[6:0]");unused.push("assign segments[7] = 1'b1;");
+  }else if(ports?.get(value)&&["switches","buttons","leds"].includes(key)&&ports.get(value).width<PORTS[key]&&/^(sw|switch|switches|dip|btn|button|buttons|led|leds|ld)$/i.test(value)){
+   const width=ports.get(value).width;attach(value,key+"["+String(width-1)+":0]");
+   if(!INPUTS.has(key))for(let i=width;i<PORTS[key];i++)unused.push("assign "+key+"["+i+"] = 1'bx;");
   }else attach(value,key);
  }
  const rows=["\x60timescale 1ns/1ps","module boardrun_live_wrapper;"];
  for(const [k,n] of Object.entries(PORTS))rows.push((INPUTS.has(k)?"reg ":"wire ")+(n>1?"["+String(n-1)+":0] ":"")+k+(INPUTS.has(k)?" = 0":"")+";");
- rows.push(...unused,top+" dut("+connections.join(",")+");",
- "reg [31:0] stimulus [0:"+BROWSER_LIMIT+"]; integer i;",
+ for(const [key,width] of Object.entries(PORTS))if(!INPUTS.has(key)&&!(key in map))unused.push("assign "+key+" = "+width+"'bx;");
+ rows.push(...unused,top+" dut("+connections.join(",")+");");
+ if(token){
+  if(!/^[a-f0-9]{32}$/.test(token))throw Error("Invalid runtime token");
+  const fmt=" %0d %b %b %b %b %b %b",prefix="BR_"+token+" ",args="$time,switches,buttons,leds,segments,anodes,clock";
+  rows.push("reg [31:0] command_word[0:0]; integer pulses; reg fast=0; reg [7:0] oldseg; reg [3:0] oldan;",
+   "always @(switches or buttons or leds or segments or anodes or clock) begin",
+   ' if(!fast || segments !== oldseg || anodes !== oldan) $strobe("'+prefix+"S"+fmt+'",'+args+');',
+   " oldseg=segments; oldan=anodes; end",
+   "initial begin #1; forever begin",
+   ' $display("'+prefix+"E"+fmt+'",'+args+'); $stop;',
+   ' $readmemh("/boardrun_command.hex",command_word); pulses=command_word[0][31:12]; fast=(pulses>64);',
+   " switches=command_word[0][7:0]; buttons=command_word[0][11:8];",
+   " if(pulses!=0) repeat(pulses) begin #10 clock=1; #10 clock=0; end else #20;",
+   " #1; end end endmodule");
+  return rows.join("\n");
+ }
+ rows.push("reg [31:0] stimulus [0:"+BROWSER_LIMIT+"]; integer i;",
  "initial begin", '$readmemh("boardrun_stimulus.hex", stimulus);',
  '$dumpfile("wave.vcd");',"$dumpvars(0,boardrun_live_wrapper);",
  "for (i=1; i<=stimulus[0]; i=i+1) begin",
@@ -46,37 +69,24 @@ function encodeSteps(steps){
 const STANDARD={switches:"sw",buttons:"btn",clock:"clk",leds:"led",segments:"seg",anodes:"an"};
 const LEGACY_COUNTER={clock:"clk",buttons:"reset",leds:"count"};
 const sameMapping=(a,b)=>a&&typeof a==="object"&&!Array.isArray(a)&&Object.keys(a).length===Object.keys(b).length&&Object.entries(b).every(([k,v])=>a[k]===v);
-function standardDesigns(files){
+export function standardDesigns(files){
  const found=[];
- for(const f of files){
-  if(!/\.(v|sv)$/i.test(f.name))continue;
-  const source=f.content.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*|"(?:\\.|[^"\\])*"/g," ");
-  for(const m of source.matchAll(/\bmodule\s+([A-Za-z_][A-Za-z0-9_$]*)\s*\(([^;]*)\)\s*;/g)){
-   const ports=new Map();let direction=null,width=1,valid=true;
-   for(const part of m[2].split(",")){
-    const decl=part.trim().match(/^(?:(input|output|inout)\s+)?(?:(?:wire|reg|logic|signed|unsigned)\s+)*(?:\[\s*(\d+)\s*:\s*(\d+)\s*\]\s*)?([A-Za-z_][A-Za-z0-9_$]*)$/);
-    if(!decl){valid=false;break;}
-    if(decl[1]){direction=decl[1];width=1;}
-    if(decl[2]!==undefined)width=Math.abs(Number(decl[2])-Number(decl[3]))+1;
-    if(!direction||ports.has(decl[4])){valid=false;break;}
-    ports.set(decl[4],{direction,width});
-   }
-   if(!valid)continue;
+ for(const {top,ports} of declaredDesigns(files)){
    const map={};
-   const aliases={switches:["sw","switch","switches"],buttons:["btn","button","buttons"],clock:["clk","clock","clk50","clk_50mhz"],leds:["led","leds","ld"],segments:["seg","segments"],anodes:["an","anodes"]};
+   const aliases={switches:["sw","switch","switches","dip"],buttons:["btn","button","buttons"],clock:["clk","clock","clk50","clk_50mhz","mclk"],leds:["led","leds","ld"],segments:["seg","segments","cathodes","seven_seg"],anodes:["an","anodes","digit_en"]};
    for(const [key,names] of Object.entries(aliases)){
     const direction=INPUTS.has(key)?"input":"output";
-    const matches=[...ports].filter(([name,p])=>names.includes(name.toLowerCase())&&p.direction===direction&&(p.width===PORTS[key]||key==="segments"&&p.width===7));
+    const matches=[...ports].filter(([name,p])=>names.includes(name.toLowerCase())&&p.direction===direction&&p.right===0&&p.left===p.width-1&&(p.width===PORTS[key]||key==="segments"&&p.width===7||["switches","buttons","leds"].includes(key)&&p.width>1&&p.width<PORTS[key]));
     if(matches.length===1){map[key]=matches[0][0];continue;}
     if(matches.length)continue;
-    const bits=Array(PORTS[key]).fill(null);
-    let ambiguous=false;
+    const bits=Array(PORTS[key]).fill(null);let ambiguous=false;
     for(const [name,p] of ports){
      if(p.direction!==direction||p.width!==1)continue;
-     const m=name.toLowerCase().match(/^([a-z]+)_?(\d+)$/);
-     if(!m||!names.includes(m[1])||Number(m[2])>=bits.length)continue;
-     if(bits[Number(m[2])]!==null)ambiguous=true;
-     bits[Number(m[2])]=name;
+     const lower=name.toLowerCase(),m=lower.match(/^([a-z_]+?)_?(\d+)$/);
+     let bit=m&&names.includes(m[1])?Number(m[2]):-1;
+     if(key==="segments"&&/^(c[a-g]|dp)$/.test(lower))bit=lower==="dp"?7:lower.charCodeAt(1)-97;
+     if(bit<0||bit>=bits.length)continue;
+     if(bits[bit]!==null)ambiguous=true;bits[bit]=name;
     }
     if(!ambiguous&&bits.some(Boolean))map[key]=bits;
     else if(!ambiguous&&key==="buttons"){
@@ -84,9 +94,7 @@ function standardDesigns(files){
      if(scalar.length===1)map[key]=[scalar[0][0],null,null,null];
     }
    }
-   // Require at least one conventional input and output; never guess nonstandard names.
-   if(Object.keys(map).some(k=>INPUTS.has(k))&&Object.keys(map).some(k=>!INPUTS.has(k)))found.push({top:m[1],map,ports});
-  }
+   if(Object.keys(map).some(k=>INPUTS.has(k))&&Object.keys(map).some(k=>!INPUTS.has(k)))found.push({top,map,ports});
  }
  return found;
 }
@@ -107,13 +115,16 @@ export async function setupLive({load,fail,stop,clearLive,getProject,setBoardEna
  function saveConfig(){try{localStorage.setItem(storageKey,JSON.stringify({top:$("live-top").value,map:$("live-map").value}));}catch{}}
  for(const id of ["live-top","live-map"])$(id).addEventListener("input",saveConfig);
  function setConfig(candidate){$("live-top").value=candidate.top;$("live-map").value=JSON.stringify(candidate.map,null,2);saveConfig();}
- const isLocal=()=>local&&!browserSelected,limit=()=>isLocal()?LOCAL_LIMIT:BROWSER_LIMIT;
- const ready=()=>isLocal()?"Local simulator · 50 MHz stepped clock":"Ready · "+$("live-top").value+" · switches change inputs; Step clock advances the clock.";
+ const persistentAvailable=await hasPersistentRuntime();
+ const isLocal=()=>local&&!browserSelected,isPersistent=()=>persistentAvailable&&!isLocal(),limit=()=>isLocal()?LOCAL_LIMIT:BROWSER_LIMIT;
+ const speed=$("clock-batch");for(const option of speed.options)if(Number(option.value)>64)option.disabled=!persistentAvailable;
+ const ready=()=>isLocal()?"Local simulator · 50 MHz stepped clock":"Ready · "+(persistentAvailable?"persistent runtime":"bounded replay fallback")+" · "+$("live-top").value+" · switches change inputs; Step clock advances the clock.";
+ let session=null,eventCount=0,pulseCount=0;
  let steps=[],pending=[],inFlight=0,inFlightCycles=0,sw=0,btn=0,held=0,busy=false,editorBusy=false,epoch=0;
  const latch=$("button-latch"),runClock=$("live-clock-run");
  let autoClock=false,autoTimer=null;
  function pauseClock(){autoClock=false;if(autoTimer!==null){clearTimeout(autoTimer);autoTimer=null;}runClock.setAttribute("aria-pressed","false");runClock.textContent="Run clock";}
- function scheduleClock(){if(!autoClock||autoTimer!==null||active()||editorBusy)return;autoTimer=setTimeout(()=>{autoTimer=null;if(autoClock&&!active()&&!editorBusy)enqueue(sw,latch.checked?btn:held,false,false,Number($("clock-batch").value)||1);},250);}
+ function scheduleClock(){if(!autoClock||autoTimer!==null||active()||editorBusy)return;autoTimer=setTimeout(()=>{autoTimer=null;if(autoClock&&!active()&&!editorBusy)enqueue(sw,latch.checked?btn:held,false,false,Number($("clock-batch").value)||1);},isPersistent()&&Number(speed.value)>64?16:250);}
  document.addEventListener("visibilitychange",()=>{if(document.hidden){pauseClock();update();}});
  const inputs=[];
  function group(id,count,kind){
@@ -127,9 +138,10 @@ export async function setupLive({load,fail,stop,clearLive,getProject,setBoardEna
  const active=()=>busy||pending.length>0;
  function update(){
   for(const {b,i,kind} of inputs){b.disabled=editorBusy;b.setAttribute("aria-pressed",String(Boolean((kind==="switches"?sw:btn)&(1<<i))));}
+  for(const option of speed.options)if(Number(option.value)>64)option.disabled=!isPersistent();if(speed.selectedOptions[0]?.disabled)speed.value="1";
   clock.disabled=editorBusy||autoClock;runClock.disabled=editorBusy;reset.disabled=start.disabled=connect.disabled=editorBusy||active();
   showInputs(sw.toString(2).padStart(8,"0"),btn.toString(2).padStart(4,"0"));
-  setBoardEnabled(!editorBusy);setLoading(busy&&steps.length===0);setPlaybackBusy(editorBusy||active()||autoClock);
+  setBoardEnabled(!editorBusy);setLoading(busy&&eventCount===0);setPlaybackBusy(editorBusy||active()||autoClock);
  }
  function syncTrace(s){
   if(!active()){
@@ -140,6 +152,7 @@ export async function setupLive({load,fail,stop,clearLive,getProject,setBoardEna
  }
  function invalidate(resetInputs=true,keepClock=false){
   if(!keepClock)pauseClock();
+  session?.close();session=null;eventCount=pulseCount=0;
   epoch++;busy=false;steps=[];pending=[];inFlight=0;inFlightCycles=0;project=null;signature=null;compiled=null;
   if(resetInputs)sw=btn=held=0;
   info.textContent=ready();update();
@@ -155,7 +168,7 @@ export async function setupLive({load,fail,stop,clearLive,getProject,setBoardEna
    const candidate=complete||(partial?.map.segments&&partial?.map.anodes?partial:null);
    if(candidate&&(candidate.top!==nextTop||!sameMapping(nextMap,candidate.map))){setConfig(candidate);nextTop=candidate.top;nextMap=candidate.map;}
   }
-  const nextPorts=standardDesigns(nextProject.files).find(c=>c.top===nextTop)?.ports||null;
+  const nextPorts=declaredDesigns(nextProject.files).find(c=>c.top===nextTop)?.ports||null;
   buildWrapper(nextTop,nextMap,nextPorts);
   if(nextProject.files.some(f=>f.name.toLowerCase()==="boardrun_wrapper.v"))throw Error("Reserved filename boardrun_wrapper.v");
   const nextSignature=JSON.stringify([nextTop,nextMap,nextProject]);
@@ -166,6 +179,7 @@ export async function setupLive({load,fail,stop,clearLive,getProject,setBoardEna
  function progress(){info.textContent="Simulating board…"+(pending.length?" "+pending.length+" queued input"+(pending.length===1?"":"s"):"")+" · outputs reflect completed steps";}
  function failed(e){
   pauseClock();
+  session?.close();session=null;eventCount=pulseCount=0;
   pending=[];steps=[];compiled=null;signature=null;
   const message="Inputs changed, but no new RTL output. Check Browser board design (DUT module and port mapping). "+String(e.message||e).slice(0,600);
   clearLive(message);info.textContent="Inputs changed · circuit not simulated. Check DUT and mapping.";
@@ -173,13 +187,17 @@ export async function setupLive({load,fail,stop,clearLive,getProject,setBoardEna
  }
  async function pump(){
   if(busy||editorBusy||!pending.length)return;
-  const token=epoch,batch=pending.splice(0),next=[...steps,...batch];
+  const token=epoch,batch=pending.splice(0),next=isPersistent()?null:[...steps,...batch];
   busy=true;inFlight=batch.length;inFlightCycles=batch.reduce((n,s)=>n+s.cycles,0);update();progress();
   try{
    let data,signals=[],reused=false;
    if(isLocal()){
     const r=await fetch("/api/live",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({steps:next})});
     data=await r.json();if(!r.ok)throw Error(data.error||"Simulation failed");
+   }else if(isPersistent()){
+    reused=!!session;
+    if(!session){const id=Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,"0")).join("");session=persistentSession(project,buildWrapper(top,mapping,portInfo,id),id);}
+    for(const command of batch){const result=await session.step(command);if(token!==epoch)return;data=result.trace;signals=result.signals;}
    }else{
     const result=await browserRun({files:[...project.files,{name:"boardrun_wrapper.v",content:buildWrapper(top,mapping,portInfo)}],top:"boardrun_live_wrapper",generation:project.generation,wave:"wave.vcd",mapping:Object.fromEntries(Object.keys(PORTS).filter(k=>INPUTS.has(k)||k in mapping).map(k=>[k,"boardrun_live_wrapper."+k])),stimulus:encodeSteps(next),compiledProgram:compiled,returnProgram:!compiled});
     if(!result.ok||!result.trace||result.waveNotice)throw Error(result.compileLog+" "+result.runLog+" "+result.waveNotice);
@@ -188,11 +206,11 @@ export async function setupLive({load,fail,stop,clearLive,getProject,setBoardEna
     data=result.trace;signals=result.signals;
    }
    if(token!==epoch)return;
-   steps=next;load(data,true,signals);
+   if(next)steps=next;eventCount+=batch.length;pulseCount+=batch.reduce((n,s)=>n+s.cycles,0);load(data,true,signals);
    const end=data.frames.at(-1).signals;
    const noKnownOutputs=["leds","segments","anodes"].every(k=>!/[01]/.test(end[k]));
    boardInfo.title=noKnownOutputs?"No mapped output has a known value. Verify DUT mapping and reset/initialization.":"Board displays completed RTL output.";
-   if(pending.length)progress();else info.textContent=(isLocal()?"Local RTL":"Browser RTL")+" · "+(isLocal()?"":top+" · ")+steps.length+"/"+limit()+" events · "+steps.reduce((n,s)=>n+s.cycles,0)+" clock pulses · "+(reused?"compiled design reused":"deterministic replay")+(noKnownOutputs?" · outputs X/Z: check mapping or reset":"");
+   if(pending.length)progress();else info.textContent=(isLocal()?"Local RTL":"Browser RTL")+" · "+(isLocal()?"":top+" · ")+eventCount+(isPersistent()?"":"/"+limit())+" events · "+pulseCount+" clock pulses · "+(isPersistent()?(reused?"persistent state · compiled design reused":"persistent state")+(data.sampled?" · sampled trace":"")+(data.trimmed?" · bounded trace":""):(reused?"compiled design reused":"deterministic replay"))+(noKnownOutputs?" · outputs X/Z: check mapping or reset":"");
   }catch(e){if(token===epoch)failed(e);}
   finally{if(token===epoch){busy=false;inFlight=0;inFlightCycles=0;update();if(pending.length)pump();else scheduleClock();}}
  }
@@ -202,9 +220,9 @@ export async function setupLive({load,fail,stop,clearLive,getProject,setBoardEna
   try{
    if(forceBrowser)browserSelected=true;
    prepare(forceBrowser);
-   if(resetting){steps=[];pending=[];}
-   if(steps.length+pending.length+inFlight>=limit()){pauseClock();info.textContent="Event limit reached · reset the session before more inputs.";update();return;}
-   if(!Number.isInteger(cycles)||cycles<0||cycles>64||steps.reduce((n,s)=>n+s.cycles,0)+pending.reduce((n,s)=>n+s.cycles,0)+inFlightCycles+cycles>MAX_CLOCK_PULSES){pauseClock();info.textContent="Clock history limit reached · reset session before more clock pulses.";update();return;}
+   if(resetting){session?.close();session=null;eventCount=pulseCount=0;steps=[];pending=[];}
+   if(isPersistent()?pending.length+inFlight>=512:steps.length+pending.length+inFlight>=limit()){pauseClock();info.textContent="Event limit reached · reset the session before more inputs.";update();return;}
+   if(!Number.isInteger(cycles)||cycles<0||cycles>(isPersistent()?MAX_BATCH:64)||!isPersistent()&&steps.reduce((n,s)=>n+s.cycles,0)+pending.reduce((n,s)=>n+s.cycles,0)+inFlightCycles+cycles>MAX_CLOCK_PULSES){pauseClock();info.textContent="Clock history limit reached · reset session before more clock pulses.";update();return;}
    sw=nextSw;btn=nextBtn;
    pending.push({switches:sw,buttons:btn,cycles});update();
    if(busy)progress();else pump();
@@ -237,5 +255,5 @@ export async function setupLive({load,fail,stop,clearLive,getProject,setBoardEna
   try{if(!sameMapping(JSON.parse($("live-map").value),STANDARD))return;}catch{return;}
   // Start the actual starter RTL immediately, without synthesizing a fake zero.
   enqueue(0,0,true);
- },toggle,syncTrace,refresh:update,invalidate,setEditorBusy,isBusy:()=>editorBusy||active(),leaveLive:()=>{pauseClock();if(!active()&&steps.length)invalidate(false);else update();}};
+ },toggle,syncTrace,refresh:update,invalidate,setEditorBusy,isBusy:()=>editorBusy||active(),leaveLive:()=>{pauseClock();if(!active()&&eventCount)invalidate(false);else update();}};
 }

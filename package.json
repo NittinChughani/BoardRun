@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "test:browser": "node tests/browser.mjs && node tests/live-browser.mjs",
-    "build:pages": "node scripts/build-pages.mjs"
+    "build:pages": "node scripts/build-pages.mjs",
+    "test:extended": "node tests/extended-browser.mjs"
   },
   "devDependencies": {
     "playwright": "1.51.1"
