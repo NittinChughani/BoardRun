@@ -53,6 +53,8 @@ try{
    const b=page.locator("#board-button-"+i),v=(1<<i).toString(2).padStart(4,"0");
    await b.click();await wait(page,expected=>document.querySelector("#signal-buttons").textContent===expected, v);
    assert.equal(await b.getAttribute("aria-pressed"),"true");
+   // The real SVG hit area must still receive pointer events after its cap moves.
+   assert.equal(await b.evaluate(el=>{const hit=el.querySelector(".board-hit"),r=hit.getBoundingClientRect();return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));}),true);
    await b.click();await wait(page,()=>document.querySelector("#signal-buttons").textContent==="0000");
    assert.equal(await b.getAttribute("aria-pressed"),"false");
   }
