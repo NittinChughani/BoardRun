@@ -14,8 +14,6 @@ BoardRun is a browser-based FPGA laboratory inspired by the Digilent Nexys2. Wri
   <img src="docs/assets/nexys2-board.svg" width="420" alt="Interactive Nexys2 FPGA board with switches, LEDs and seven-segment displays">
 </p>
 
-Use **Clock on input** for manual counter stepping, or select **Sweep switches ↑/↓** to cycle real input values through a decoder. Clock-only operation leaves switch positions unchanged.
-
 ## Features
 
 - Real browser-side Verilog simulation with Icarus Verilog and WebAssembly.

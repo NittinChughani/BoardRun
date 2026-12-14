@@ -106,7 +106,7 @@ function chooseDesign(project,preferred,requireComplete=false){
  return null;
 }
 
-export async function setupLive({load,fail,stop,clearLive,getProject,setBoardEnabled=()=>{},setLoading=()=>{},showInputs=()=>{},showClockPulse=()=>{},setPlaybackBusy=()=>{}}){
+export async function setupLive({load,fail,stop,clearLive,getProject,setBoardEnabled=()=>{},setLoading=()=>{},showInputs=()=>{},setPlaybackBusy=()=>{}}){
  const $=id=>document.getElementById(id),panel=$("live-panel"),info=$("live-info");
  let local=false,project=null,top=null,mapping=null,portInfo=null,signature=null,compiled=null,browserSelected=false;
  if(location.hostname==="127.0.0.1")try{const r=await fetch("/api/live",{cache:"no-store",signal:AbortSignal.timeout(5000)});if(r.ok&&(await r.json()).available===true)local=true;}catch{}
@@ -121,11 +121,10 @@ export async function setupLive({load,fail,stop,clearLive,getProject,setBoardEna
  const ready=()=>isLocal()?"Local simulator · 50 MHz stepped clock":"Ready · "+(persistentAvailable?"persistent runtime":"bounded replay fallback")+" · "+$("live-top").value+" · switches change inputs; Step clock advances the clock.";
  let session=null,eventCount=0,pulseCount=0;
  let steps=[],pending=[],inFlight=0,inFlightCycles=0,sw=0,btn=0,held=0,busy=false,editorBusy=false,epoch=0;
- const latch=$("button-latch"),runClock=$("live-clock-run"),manualClock=$("clock-on-input"),clockMode=$("clock-mode");
+ const latch=$("button-latch"),runClock=$("live-clock-run");
  let autoClock=false,autoTimer=null;
  function pauseClock(){autoClock=false;if(autoTimer!==null){clearTimeout(autoTimer);autoTimer=null;}runClock.setAttribute("aria-pressed","false");runClock.textContent="Run clock";}
- function clockStep(cycles=1){const mode=clockMode.value;const next=mode==="up"?(sw+1)&255:mode==="down"?(sw+255)&255:sw;enqueue(next,latch.checked?btn:held,false,false,mode==="clock"?cycles:1);}
- function scheduleClock(){if(!autoClock||autoTimer!==null||active()||editorBusy)return;autoTimer=setTimeout(()=>{autoTimer=null;if(autoClock&&!active()&&!editorBusy)clockStep(Number(speed.value)||1);},clockMode.value==="clock"&&isPersistent()&&Number(speed.value)>64?16:250);}
+ function scheduleClock(){if(!autoClock||autoTimer!==null||active()||editorBusy)return;autoTimer=setTimeout(()=>{autoTimer=null;if(autoClock&&!active()&&!editorBusy)enqueue(sw,latch.checked?btn:held,false,false,Number($("clock-batch").value)||1);},isPersistent()&&Number(speed.value)>64?16:250);}
  document.addEventListener("visibilitychange",()=>{if(document.hidden){pauseClock();update();}});
  const inputs=[];
  function group(id,count,kind){
@@ -140,7 +139,7 @@ export async function setupLive({load,fail,stop,clearLive,getProject,setBoardEna
  function update(){
   for(const {b,i,kind} of inputs){if(b.disabled!==editorBusy)b.disabled=editorBusy;const pressed=String(Boolean((kind==="switches"?sw:btn)&(1<<i)));if(b.getAttribute("aria-pressed")!==pressed)b.setAttribute("aria-pressed",pressed);}
   for(const option of speed.options)if(Number(option.value)>64)option.disabled=!isPersistent();if(speed.selectedOptions[0]?.disabled)speed.value="1";
-  clock.disabled=editorBusy||autoClock;runClock.disabled=editorBusy;manualClock.disabled=editorBusy||autoClock;clockMode.disabled=editorBusy||autoClock||active();speed.disabled=clockMode.value!=="clock";reset.disabled=start.disabled=connect.disabled=editorBusy||active();
+  clock.disabled=editorBusy||autoClock;runClock.disabled=editorBusy;reset.disabled=start.disabled=connect.disabled=editorBusy||active();
   showInputs(sw.toString(2).padStart(8,"0"),btn.toString(2).padStart(4,"0"));
   setBoardEnabled(!editorBusy);setLoading(busy&&eventCount===0);setPlaybackBusy(editorBusy||active()||autoClock);
  }
@@ -207,7 +206,7 @@ export async function setupLive({load,fail,stop,clearLive,getProject,setBoardEna
     data=result.trace;signals=result.signals;
    }
    if(token!==epoch)return;
-   if(next)steps=next;eventCount+=batch.length;const completedCycles=batch.reduce((n,s)=>n+s.cycles,0);pulseCount+=completedCycles;load(data,true,signals);if(completedCycles)showClockPulse(completedCycles);
+   if(next)steps=next;eventCount+=batch.length;pulseCount+=batch.reduce((n,s)=>n+s.cycles,0);load(data,true,signals);
    const end=data.frames.at(-1).signals;
    const noKnownOutputs=["leds","segments","anodes"].every(k=>!/[01]/.test(end[k]));
    boardInfo.title=noKnownOutputs?"No mapped output has a known value. Verify DUT mapping and reset/initialization.":"Board displays completed RTL output.";
@@ -230,19 +229,17 @@ export async function setupLive({load,fail,stop,clearLive,getProject,setBoardEna
   }catch(e){sw=nextSw;btn=nextBtn;invalidate(false);failed(e);update();}
  }
  function toggle(kind,i,pressed){
-  const manualCycle=manualClock.checked&&!autoClock?1:0;
-  if(kind==="switches"){enqueue(sw^(1<<i),latch.checked?btn:held,false,false,manualCycle);return;}
+  if(kind==="switches"){enqueue(sw^(1<<i),latch.checked?btn:held);return;}
   if(kind!=="buttons")return;
-  if(latch.checked){if(pressed!==false)enqueue(sw,btn^(1<<i),false,false,manualCycle);return;}
+  if(latch.checked){if(pressed!==false)enqueue(sw,btn^(1<<i));return;}
   const next=pressed?held|(1<<i):held&~(1<<i);
   if(next===held)return;
-  held=next;enqueue(sw,held,false,false,pressed?manualCycle:0);
+  held=next;enqueue(sw,held);
  }
  function updateButtonMode(){$("button-mode-hint").textContent=latch.checked?"Click BTN to toggle on or off":"Hold BTN to press";}
  latch.onchange=()=>{held=0;updateButtonMode();if(!editorBusy&&btn!==0)enqueue(sw,0);};
  updateButtonMode();
- clockMode.onchange=()=>update();
- clock.onclick=()=>clockStep(1);
+ clock.onclick=()=>enqueue(sw,latch.checked?btn:held,false,false,1);
  runClock.onclick=()=>{if(autoClock){pauseClock();update();return;}stop();autoClock=true;runClock.setAttribute("aria-pressed","true");runClock.textContent="Pause clock";update();scheduleClock();};
  reset.onclick=()=>{pauseClock();held=0;enqueue(0,0,true);};
  start.onclick=()=>{pauseClock();held=0;enqueue(0,0,true,true);};
