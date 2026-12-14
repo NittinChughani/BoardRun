@@ -22,9 +22,9 @@
       "purpose": "any"
     },
     {
-      "src": "./favicon.png",
-      "sizes": "48x48",
-      "type": "image/png",
+      "src": "./boardrun-mark.svg",
+      "sizes": "128x128",
+      "type": "image/svg+xml",
       "purpose": "any"
     }
   ]

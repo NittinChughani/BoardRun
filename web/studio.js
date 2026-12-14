@@ -4,10 +4,19 @@ const $=id=>document.getElementById(id);
 const body=document.body,allowed=new Set(["home","projects","workspace","board","waveforms","library","docs"]);
 const product=new Set(["home","projects","library","docs"]);
 const links=[...document.querySelectorAll("#site-navigation a")],workbench=$("workbench"),pages=$("product-pages");
-let current="workspace";
+let current="workspace",pageMotion=null,firstRoute=true;
+const reduced=matchMedia("(prefers-reduced-motion: reduce)");
+reduced.addEventListener("change",()=>{if(reduced.matches)pageMotion?.cancel();});
+function revealPage(name){
+ pageMotion?.cancel();
+ if(reduced.matches)return;
+ const target=product.has(name)?$("page-"+name):workbench;
+ if(typeof target.animate==="function")pageMotion=target.animate([{opacity:.35,transform:"translateY(9px)"},{opacity:1,transform:"none"}],{duration:300,easing:"cubic-bezier(.22,1,.36,1)"});
+}
+$("footer-year").textContent=String(new Date().getFullYear());
 function route(){
  const raw=location.hash.slice(1).split("/"),name=allowed.has(raw[0])?raw[0]:"workspace";
- current=name;body.dataset.page=name;
+ const changed=name!==current;current=name;body.dataset.page=name;
  workbench.hidden=product.has(name);pages.hidden=!product.has(name);
  for(const p of pages.children)p.hidden=p.id!=="page-"+name;
  for(const a of links){if(a.hash==="#"+name)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current");}
@@ -21,6 +30,7 @@ function route(){
  if(name==="home"||name==="projects")renderProjects();
  if(name==="workspace"&&raw[0]&&body.classList.contains("explorer-collapsed"))$("explorer-toggle").click();
  if(name==="library")renderLibrary();
+ if(!firstRoute&&changed)revealPage(name);firstRoute=false;
  window.scrollTo({top:0,behavior:"instant"});
  if(name==="docs"&&["start","mapping","clock","local"].includes(raw[1]))requestAnimationFrame(()=>{const section=$("doc-"+raw[1]);window.scrollTo({top:Math.max(0,section.getBoundingClientRect().top+window.scrollY-document.querySelector(".app-header").offsetHeight-12),left:0,behavior:"instant"});});
 }
@@ -34,9 +44,9 @@ function rows(host,entries,catalog){
  host.replaceChildren();
  for(const p of entries){
   const b=document.createElement("button");b.type="button";b.className="project-row";b.dataset.projectId=p.id;
-  const name=document.createElement("span"),status=document.createElement("span"),arrow=document.createElement("span");
-  name.textContent=p.name;status.textContent=p.id===catalog.active?"Active workspace":(p.snapshot?.files?.length??0)+" HDL files";arrow.textContent="↗";arrow.setAttribute("aria-hidden","true");
-  b.append(name,status,arrow);b.onclick=()=>openProject(p.id);host.append(b);
+  const name=document.createElement("span"),status=document.createElement("span");
+  name.textContent=p.name;status.textContent=p.id===catalog.active?"Active workspace":(p.snapshot?.files?.length??0)+" HDL files";
+  b.append(name,status);b.onclick=()=>openProject(p.id);host.append(b);
  }
 }
 function renderProjects(){
@@ -51,15 +61,14 @@ for(const [id,target] of [["directory-new","project-new"],["directory-import","p
 const builtins=[{key:"starter",name:"Nexys2 starter",tip:"Switch-controlled hexadecimal display and momentary button input.",files:[{name:"nexys2_demo.v"},{name:"nexys2_tb.v"}]},{key:"switch",name:"Switch display",tip:"Direct LED mirroring and hexadecimal decoding.",files:[{name:"switch_display.v"},{name:"switch_display_tb.v"}]},...DLD_EXAMPLES];
 function renderLibrary(){
  const search=$("library-filter").value.trim().toLowerCase(),host=$("library-list");host.replaceChildren();
- for(const [i,e] of builtins.entries()){
+ for(const e of builtins){
   if(![e.name,e.tip,...e.files.map(f=>f.name)].join(" ").toLowerCase().includes(search))continue;
   const row=document.createElement("section");row.className="library-row";
-  const n=document.createElement("span");n.className="library-number";n.textContent=String(i+1).padStart(2,"0");
   const text=document.createElement("div"),title=document.createElement("h2"),desc=document.createElement("p"),meta=document.createElement("small");
   title.textContent=e.name;desc.textContent=e.tip;meta.textContent=e.files.map(f=>f.name).join(" · ");text.append(title,desc,meta);
-  const button=document.createElement("button");button.type="button";button.textContent="Open circuit ↗";button.dataset.circuit=e.key;button.onclick=()=>{
+  const button=document.createElement("button");button.type="button";button.textContent="Open circuit";button.dataset.circuit=e.key;button.onclick=()=>{
    if(e.key==="starter")$("editor-reset").click();else if(e.key==="switch")$("editor-switch-demo").click();else{$("dld-example").value=e.key;$("dld-load").click();}
-  };row.append(n,text,button);host.append(row);
+  };row.append(text,button);host.append(row);
  }
  if(!host.children.length){const p=document.createElement("p");p.textContent="No circuits match your search.";host.append(p);}
 }
