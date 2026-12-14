@@ -526,3 +526,9 @@ body,.app-header,#product-pages{width:100%;min-width:0;max-width:100%}
  #live-panel .input-group button{transition:transform 140ms var(--motion-ease),background-color 140ms ease,color 140ms ease,border-color 140ms ease,box-shadow 140ms ease}
 }
 @media(prefers-reduced-motion:reduce){.board-lever,.board-cap{transition:none!important}}
+
+/* Compact clock controls; the real input states and pulse indicator remain separate. */
+.clock-input-options{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;flex-wrap:wrap;margin:0 0 10px;color:var(--muted);font-size:11px}
+.clock-input-options .board-option,.clock-source-label{display:flex;align-items:center;gap:6px;margin:0}
+.clock-input-options input[type=checkbox]{width:auto;margin:0;accent-color:var(--accent)}
+.clock-source-label select{width:auto;max-width:100%;min-width:0;padding:4px 6px;font-size:11px}
