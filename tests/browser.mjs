@@ -32,7 +32,7 @@ let browser;
 try{
   for(let i=0;i<50;i++){try{if((await fetch("http://127.0.0.1:8765/web/")).ok)break;}catch{}await new Promise(r=>setTimeout(r,100));}
   browser=await chromium.launch({args:["--use-angle=swiftshader","--enable-unsafe-swiftshader"]});
-  const page=await browser.newPage({viewport:{width:1280,height:800}});
+  const page=await browser.newPage({viewport:{width:1280,height:800},serviceWorkers:"block"});
   const errors=[];page.on("pageerror",e=>errors.push(e.message));
   // Gate the real startup module to inspect static placeholders before hydration.
   let releaseBoot;

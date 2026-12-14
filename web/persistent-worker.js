@@ -50,6 +50,9 @@ self.onmessage=async({data:m})=>{
  try{
   if(m.kind==="start"){
    if(runtime||waiting||!(/^[a-f0-9]{32}$/.test(m.token))||!(m.program instanceof Uint8Array)||m.program.length>8*1024*1024)throw Error("Invalid runtime initialization");
+   if(!Array.isArray(m.files)||m.files.length>24||m.files.length<1)throw Error("Invalid source snapshot");
+   const names=new Set(),encoder=new TextEncoder();let bytes=0;
+   for(const f of m.files){if(!f||typeof f.name!=="string"||!/^[A-Za-z0-9_][A-Za-z0-9_.-]{0,79}\.(v|sv|vh|svh)$/i.test(f.name)||names.has(f.name.toLowerCase())||typeof f.content!=="string")throw Error("Invalid source snapshot");const n=encoder.encode(f.content).length;bytes+=n;if(n>65536||bytes>262144)throw Error("Source snapshot exceeds size limit");names.add(f.name.toLowerCase());}
    waiting=m.id;token=m.token;
    const factory=(await import("./persistent-engine/vvp.js")).default;
    runtime=await factory({print:printed,printErr:printed,boardrunPause:()=>new Promise(resolve=>{
@@ -63,7 +66,7 @@ self.onmessage=async({data:m})=>{
   }else if(m.kind==="step"){
    if(!runtime||!resume||waiting||!validCommand(m.command))throw Error("Invalid or overlapping board command");
    waiting=m.id;sample=null;const {switches,buttons,cycles}=m.command;
-   if(cycles>64)partial=true;
+   if(cycles>64){partial=true;const last=frames.at(-1);if(last)append(String(BigInt(last.tick)+1n),{...unknown(),switches:switches.toString(2).padStart(8,"0"),buttons:buttons.toString(2).padStart(4,"0")});}
    runtime.FS.writeFile("/boardrun_command.hex",((cycles*4096)+(buttons<<8)+switches).toString(16).padStart(8,"0")+"\n");
    const next=resume;resume=null;next();
   }else throw Error("Unknown runtime command");

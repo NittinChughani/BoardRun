@@ -339,3 +339,5 @@ details[open]>:not(summary){animation:br-reveal var(--motion-duration) var(--mot
 #editor-completions[hidden]{display:none}
 #editor-completions button{display:block;width:100%;text-align:left;font:12px ui-monospace,monospace;background:transparent;border:0;color:#d4d4d4;padding:5px 8px}
 #editor-completions button[aria-selected=true]{background:#264f78;color:white}
+
+#install-app{font-size:11px;color:var(--accent);padding:3px 8px}#install-app[hidden]{display:none}

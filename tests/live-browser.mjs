@@ -12,7 +12,7 @@ try{
   assert.equal(bad.status,400);
   assert.equal((await fetch(base+"/README.md")).status,404);
   browser=await chromium.launch({args:["--use-angle=swiftshader","--enable-unsafe-swiftshader"]});
-  const page=await browser.newPage({viewport:{width:1280,height:900}});
+  const page=await browser.newPage({viewport:{width:1280,height:900},serviceWorkers:"block"});
   const errors=[];page.on("pageerror",e=>errors.push(e.message));
   await page.goto(base+"/web/");
   await page.locator("#live-panel").waitFor({state:"visible"});
