@@ -23,7 +23,17 @@ self.addEventListener("fetch",event=>{
  const request=event.request,url=new URL(request.url);
  if(request.method!=="GET"||url.origin!==scope.origin)return;
  if(request.mode==="navigate"&&url.pathname.startsWith(scope.pathname)){
-  event.respondWith(fetch(request).catch(async()=>{const cache=await caches.open(cacheName);const path=url.pathname;const fallback=path===scope.pathname||path===new URL(home).pathname?home:new URL("./offline.html",scope).href;return await cache.match(fallback)||Response.error();}));
+  // Preserve real HTTP errors (including an online 404). Only a failed
+  // network request triggers the offline fallback. Redirect unknown routes
+  // to its canonical URL so relative links also work from nested paths.
+  event.respondWith(fetch(request,{cache:"no-store"}).catch(async()=>{
+   const cache=await caches.open(cacheName);
+   const offline=new URL("./offline.html",scope);
+   if(url.pathname===scope.pathname||url.pathname===new URL(home).pathname)return await cache.match(home)||Response.error();
+   if(url.pathname===offline.pathname)return await cache.match(offline.href)||Response.error();
+   if(await cache.match(offline.href))return Response.redirect(offline.href,302);
+   return Response.error();
+  }));
   return;
  }
  if(!assets.has(url.href))return;

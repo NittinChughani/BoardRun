@@ -117,15 +117,31 @@ try{
  const manifest=await (await page.request.get(origin+"/web/manifest.webmanifest")).json();
  assert.equal(manifest.display,"standalone");
  for(const icon of manifest.icons){assert.equal((await page.request.get(origin+"/web/"+icon.src.replace("./",""))).status(),200);const width=await page.evaluate(async path=>{const image=new Image();image.src=path;await image.decode();return image.naturalWidth;},icon.src);assert.equal(width,Number(icon.sizes.split("x")[0]));}
+ // Verify the online error page before disconnecting. An HTTP 404 is not
+ // an offline failure; Chrome's page emulation may leave SW fetches online.
+ const error=await context.newPage();await error.goto(origin+"/404.html");
+ assert.equal(await error.title(),"404 | BoardRun");
+ const onlineMissing=await error.goto(origin+"/web/online-missing");
+ assert.equal(onlineMissing.status(),404);
+ await error.close();
+ // Terminate the origin server and wait for exit. This tests the actual
+ // offline cache and service worker without relying on network emulation.
+ const exited=new Promise((resolve,reject)=>{server.once("exit",resolve);server.once("error",reject);});
+ server.kill();await exited;
+ await assert.rejects(fetch(origin+"/web/",{signal:AbortSignal.timeout(5000)}));
  await context.setOffline(true);await page.reload();await idle(page);
  await page.locator("#board-switch-1").click();
  await wait(page,()=>document.querySelector("#signal-segments").textContent==="10100100");
  assert.match(await page.locator("#live-info").textContent(),/persistent state/);
  await page.locator("#editor-run").click();await wait(page,()=>!document.querySelector("#editor-run").disabled);
  assert.match(await page.locator("#editor-status").textContent(),/^Simulation completed/);
- const offline=await context.newPage();await offline.goto(origin+"/web/not-cached");assert.equal(await offline.title(),"Offline | BoardRun");
+ const offline=await context.newPage();
+ await offline.goto(origin+"/web/not-cached/deep/path");
+ assert.equal(await offline.title(),"Offline | BoardRun");
+ assert.equal(offline.url(),origin+"/web/offline.html");
+ await offline.getByRole("link",{name:/Back to BoardRun/}).click();
+ await idle(offline);
+ assert.equal(offline.url(),origin+"/web/");
  await context.setOffline(false);
- const error=await context.newPage();await error.goto(origin+"/404.html");
- assert.equal(await error.title(),"404 | BoardRun");
  console.log("PWA offline simulation, project isolation, mapping, accelerated clock and 404 passed");
 }finally{await browser?.close();server.kill();}
