@@ -93,7 +93,7 @@ resize("resize-dock","dockHeight",26,50,"y",d=>-d/3);
 const expand=$("board-fullscreen"),hardware=$("hardware-pane");let expanded=false;
 function setExpanded(value){
  if(expanded===value)return;expanded=value;body.classList.toggle("board-expanded",value);
- expand.setAttribute("aria-pressed",String(value));expand.textContent=value?"Exit fullscreen ↙":"Fullscreen ↗";
+ expand.setAttribute("aria-pressed",String(value));expand.textContent=value?"Exit fullscreen":"Fullscreen";
  for(const el of [document.querySelector(".app-header"),document.querySelector(".mobile-nav"),document.querySelector(".statusbar"),...root.children])if(el!==hardware)el.inert=value;
  animateFeedback(hardware,[{opacity:.88},{opacity:1}],260);
  expand.focus({preventScroll:true});
