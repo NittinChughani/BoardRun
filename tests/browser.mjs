@@ -68,7 +68,7 @@ try{
   assert.equal(await page.locator("#workspace-version").isHidden(),true);
   assert.equal(await page.locator(".section-index,.motion-arrow").count(),0);
   assert.equal(await page.locator('link[rel="icon"]').getAttribute("href"),"./boardrun-mark.svg?v=0.9.2");
-  assert.equal(await page.evaluate(async()=>{const image=new Image();image.src=document.querySelector('link[rel="icon"]').href;await image.decode();return image.naturalWidth;}),48);
+  assert.equal(await page.evaluate(async()=>{const image=new Image();image.src=document.querySelector('link[rel="icon"]').href;await image.decode();return image.naturalWidth;}),128);
   assert.equal(await page.evaluate(async()=>{const image=new Image();image.src="./boardrun-logo.webp";await image.decode();return image.naturalWidth;}),128);
   await page.unroute("**/viewer.js*",holdViewer);
   // Startup includes a bounded compiler request, runtime initialization and
