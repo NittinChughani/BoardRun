@@ -329,3 +329,13 @@ details[open]>:not(summary){animation:br-reveal var(--motion-duration) var(--mot
 .button-mode{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;color:var(--muted);font-size:11px;margin:4px 0 8px}
 .button-mode .board-option{display:flex;align-items:center;gap:5px;margin:0;cursor:pointer}
 .button-mode input[type=checkbox]{width:auto;accent-color:var(--accent);margin:0}
+
+.project-manager{margin:0 8px 10px;color:var(--muted);font-size:11px}
+.project-manager summary{cursor:pointer;padding:8px 0;font-weight:600}
+.project-manager select,.example-list select{width:100%;min-width:0;font-size:11px;margin:4px 0}
+.project-actions{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0}
+.project-actions button,.project-actions .upload{font-size:11px;padding:5px 8px;min-width:0}
+#editor-completions{position:relative;z-index:3;margin:-4px 12px 8px;border:1px solid #424852;background:#1e222a;border-radius:5px;padding:4px;max-height:170px;overflow:auto}
+#editor-completions[hidden]{display:none}
+#editor-completions button{display:block;width:100%;text-align:left;font:12px ui-monospace,monospace;background:transparent;border:0;color:#d4d4d4;padding:5px 8px}
+#editor-completions button[aria-selected=true]{background:#264f78;color:white}
