@@ -1,1 +1,1 @@
-export const RELEASE={"version":"0.9.0","summary":"Persistent browser RTL, accelerated clock batches and expanded FPGA workspace."};
+export const RELEASE={"version":"0.9.1","summary":"Titanium visual identity and dedicated Studio, hardware, project and library views."};

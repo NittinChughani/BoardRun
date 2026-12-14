@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="web/boardrun-logo.webp" alt="BoardRun logo" width="128">
+  <img src="web/boardrun-mark.svg" alt="BoardRun logo" width="128">
 </p>
 
 <h1 align="center">BoardRun</h1>
@@ -95,6 +95,10 @@ npx playwright install chromium firefox webkit
 npm run test:browser
 npm run test:extended # requires the verified persistent runtime
 ```
+
+## Navigate BoardRun
+
+The homepage opens into a project directory. Use **Workspace** for the connected editor and board, **Hardware** for focused instrument controls, **Waveforms** for captured signals, **Library** for example circuits and **Docs** for help. These views share the active project and RTL session.
 
 ## Project tools
 

@@ -153,7 +153,7 @@ export function setupEditor({load,clear,onCompile=()=>{}}){
     files=SAMPLE.map(f=>({...f}));active=0;$("editor-top").value="nexys2_tb";$("editor-generation").value="2012";$("editor-map").value=JSON.stringify(MAPPING,null,2);$("editor-wave").value="wave.vcd";
     $("live-top").value="nexys2_demo";$("live-map").value=JSON.stringify(SWITCH_PORTS,null,2);
     for(const id of ["live-top","live-map"])$(id).dispatchEvent(new Event("input",{bubbles:true}));
-    refresh();onCompile(false);$("board-connect").click();
+    refresh();onCompile(false);$("board-connect").click();document.dispatchEvent(new Event("boardrun:project-opened"));
   };
   $("editor-switch-demo").onclick=()=>{
     if(busy||!confirm("Replace this workspace with the switch demo? Download your current files first if you need them."))return;
@@ -165,7 +165,7 @@ export function setupEditor({load,clear,onCompile=()=>{}}){
     $("live-top").value="switch_display";$("live-map").value=JSON.stringify(SWITCH_PORTS,null,2);
     for(const id of ["live-top","live-map"])$(id).dispatchEvent(new Event("input",{bubbles:true}));
     refresh();onCompile(false);say("Switch display loaded. SW3–SW0 show 0–F; BTN0 selects the upper four switches. Step clock is not needed.");
-    $("board-connect").click();
+    $("board-connect").click();document.dispatchEvent(new Event("boardrun:project-opened"));
   };
   $("editor-map").value=JSON.stringify(MAPPING,null,2);
   try{const saved=JSON.parse(localStorage.getItem(key)||"null");if(saved&&Array.isArray(saved.files)&&saved.files.length&&saved.files.length<=24&&saved.files.every(f=>validName(f.name)&&typeof f.content==="string")){files=sameFiles(saved.files,PREVIOUS_SAMPLE)?SAMPLE.map(f=>({...f})):saved.files;active=Math.max(0,Math.min(files.length-1,Number(saved.active)||0));for(const k of settings)if(typeof saved.settings?.[k]==="string")$(k).value=saved.settings[k];}}catch{}
@@ -205,7 +205,7 @@ export function setupEditor({load,clear,onCompile=()=>{}}){
     if(next.projects.length>MAX_PROJECTS)throw Error("Maximum "+MAX_PROJECTS+" local projects; export a backup first.");
     const target=next.projects.find(p=>p.id===id);
     if(!target?.snapshot)throw Error("Project not found.");
-    writeCatalog(localStorage,next);catalog=next;applyArchive(target.snapshot);catalogUI();
+    writeCatalog(localStorage,next);catalog=next;applyArchive(target.snapshot);catalogUI();document.dispatchEvent(new Event("boardrun:project-opened"));
    }catch(e){catalogUI();say(e.message);}
   }
   selector.onchange=()=>{if(selector.value!==catalog.active)switchProject(selector.value);};
@@ -217,7 +217,7 @@ export function setupEditor({load,clear,onCompile=()=>{}}){
   catalogUI();
   const library=$("dld-example");
   for(const e of DLD_EXAMPLES){const option=document.createElement("option");option.value=e.key;option.textContent=e.name;library.append(option);}
-  $("dld-load").onclick=()=>{if(busy)return;const e=DLD_EXAMPLES.find(x=>x.key===library.value);if(!e||!confirm("Replace current workspace with "+e.name+"? Export the current project first if needed."))return;applyArchive(validateArchive({version:1,name:catalog.projects.find(p=>p.id===catalog.active).name,files:e.files,settings:{"editor-top":e.tb,"editor-generation":"2012","editor-wave":"wave.vcd","editor-map":JSON.stringify(e.trace,null,2),"ucf-scope":e.tb+".dut","ucf-variant":"500"},live:{top:e.top,map:JSON.stringify(e.map,null,2)}}));say(e.tip);$("live-start").click();};
+  $("dld-load").onclick=()=>{if(busy)return;const e=DLD_EXAMPLES.find(x=>x.key===library.value);if(!e||!confirm("Replace current workspace with "+e.name+"? Export the current project first if needed."))return;applyArchive(validateArchive({version:1,name:catalog.projects.find(p=>p.id===catalog.active).name,files:e.files,settings:{"editor-top":e.tb,"editor-generation":"2012","editor-wave":"wave.vcd","editor-map":JSON.stringify(e.trace,null,2),"ucf-scope":e.tb+".dut","ucf-variant":"500"},live:{top:e.top,map:JSON.stringify(e.map,null,2)}}));say(e.tip);$("live-start").click();document.dispatchEvent(new Event("boardrun:project-opened"));};
   // Prefix completion, using DOM text only. Ctrl+Space or a typed prefix.
   const complete=$("editor-completions");
   let candidates=[],chosen=0,completionStart=0;

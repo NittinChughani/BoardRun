@@ -55,9 +55,9 @@ try{
   if(name==="chromium"){
    // One scheduler, more than 512 commands and a million actual clock edges.
    const result=await page.evaluate(async()=>{
-    const {persistentSession}=await import("./persistent.js?v=0.9.0");
-    const {buildWrapper}=await import("./live.js?v=0.9.0");
-    const {scanPreview}=await import("./trace.js?v=0.9.0");
+    const {persistentSession}=await import("./persistent.js?v=0.9.1");
+    const {buildWrapper}=await import("./live.js?v=0.9.1");
+    const {scanPreview}=await import("./trace.js?v=0.9.1");
     const token="a".repeat(32);
     const design={files:[{name:"divider.v",content:"module divider(input clk,input [7:0] sw,output [7:0] led); reg [20:0] n=0; always @(posedge clk) n<=n+1; assign led={6'b0,(n>=1000000),sw[0]}; endmodule"}],generation:"2012"};
     const session=persistentSession(design,buildWrapper("divider",{clock:"clk",switches:"sw",leds:"led"},null,token),token);
