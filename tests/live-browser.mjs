@@ -21,6 +21,19 @@ try{
   assert.equal((await page.request.get(base+"/web/favicon.png")).status(),200);
   await page.locator("#board-switch-0").click();
   await waitForCondition(page,()=>document.querySelector("#signal-leds").textContent==="00000001");
+  // Native Icarus must honor the default latched mode as well as momentary input.
+  assert.equal(await page.locator("#button-latch").isChecked(),true);
+  await page.locator("#board-button-0").click();
+  await waitForCondition(page,()=>document.querySelector("#live-info").textContent.startsWith("Local RTL")&&document.querySelector("#signal-leds").textContent==="11111110"&&document.querySelector("#signal-buttons").textContent==="0001");
+  assert.equal(await page.locator("#board-button-0").getAttribute("aria-pressed"),"true");
+  assert.equal(await page.locator("#signal-segments").textContent(),"11000000");
+  await page.locator("#board-button-0").click();
+  await waitForCondition(page,()=>document.querySelector("#live-info").textContent.startsWith("Local RTL")&&document.querySelector("#signal-leds").textContent==="00000001"&&document.querySelector("#signal-buttons").textContent==="0000");
+  assert.equal(await page.locator("#board-button-0").getAttribute("aria-pressed"),"false");
+  assert.equal(await page.locator("#signal-segments").textContent(),"11111001");
+  // Explicitly select physical momentary mode before checking key release.
+  await page.locator("#button-latch").uncheck();
+  assert.equal(await page.locator("#button-mode-hint").textContent(),"Hold BTN to press");
   await page.locator("#board-button-0").focus();
   await page.keyboard.down("Space");
   await waitForCondition(page,()=>document.querySelector("#signal-leds").textContent==="11111110");
