@@ -55,9 +55,9 @@ try{
   if(name==="chromium"){
    // One scheduler, more than 512 commands and a million actual clock edges.
    const result=await page.evaluate(async()=>{
-    const {persistentSession}=await import("./persistent.js?v=0.9.1");
-    const {buildWrapper}=await import("./live.js?v=0.9.1");
-    const {scanPreview}=await import("./trace.js?v=0.9.1");
+    const {persistentSession}=await import("./persistent.js?v=0.9.2");
+    const {buildWrapper}=await import("./live.js?v=0.9.2");
+    const {scanPreview}=await import("./trace.js?v=0.9.2");
     const token="a".repeat(32);
     const design={files:[{name:"divider.v",content:"module divider(input clk,input [7:0] sw,output [7:0] led); reg [20:0] n=0; always @(posedge clk) n<=n+1; assign led={6'b0,(n>=1000000),sw[0]}; endmodule"}],generation:"2012"};
     const session=persistentSession(design,buildWrapper("divider",{clock:"clk",switches:"sw",leds:"led"},null,token),token);
@@ -118,6 +118,8 @@ try{
   await page.locator("#page-home").waitFor({state:"visible"});
   assert.equal(await page.locator("#workbench").isHidden(),true);
   assert.equal(await page.locator("#home-projects .project-row").count(),1);
+  assert.equal(await page.locator("#home-projects .project-row > span").count(),2);
+  assert.equal(await page.locator("#home-projects .project-row").evaluate(e=>getComputedStyle(e).borderBottomWidth),"0px");
   assert.ok(await page.evaluate(async()=>{const im=document.querySelector(".hero-figure img");await im.decode();return im.naturalWidth>0;}));
   await page.screenshot({path:"build/layout-checks/titanium-home.png",fullPage:true});
   await page.getByRole("link",{name:"Open workspace"}).click();
@@ -159,6 +161,8 @@ try{
   await page.locator('#site-navigation a[href="#library"]').click();
   await page.locator("#library-filter").fill("shift");
   assert.equal(await page.locator(".library-row").count(),1);
+  assert.equal(await page.locator(".library-number").count(),0);
+  assert.equal(await page.locator(".library-row button").textContent(),"Open circuit");
   assert.equal(await page.locator(".library-row h2").textContent(),"Shift register");
   await page.locator("#library-filter").clear();
   await page.screenshot({path:"build/layout-checks/titanium-library.png",fullPage:true});
