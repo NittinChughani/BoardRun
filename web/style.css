@@ -460,3 +460,20 @@ body[data-page=board] .board-connect-bar{padding:14px 20px}
 .doc-layout article{overflow-wrap:anywhere}
 .doc-layout pre{box-sizing:border-box;min-width:0;max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;overflow-x:auto}
 @media(max-width:660px){.doc-layout{grid-template-columns:minmax(0,1fr)}.doc-layout nav a{min-width:0;overflow-wrap:anywhere}}
+
+/* Narrow layouts must constrain both element boxes and their text. A long
+   single-word title may paint outside an otherwise correctly sized grid. */
+body,.app-header,#product-pages{width:100%;min-width:0;max-width:100%}
+.product-page{width:100%;min-width:0}
+.product-page h1{max-width:100%;overflow-wrap:anywhere}
+.doc-layout article a,.doc-layout article h2{overflow-wrap:anywhere}
+#site-navigation{min-width:0;max-width:100%;overflow-x:auto;overflow-y:hidden}
+#site-navigation a{flex:0 0 auto}
+@media(max-width:1180px){
+ #site-navigation{flex:0 0 100%;width:100%;max-width:100%;justify-content:flex-start}
+}
+@media(max-width:660px){
+ .product-page h1{font-size:clamp(30px,10vw,62px)}
+ .doc-layout nav{padding-right:0;gap:12px}
+ .doc-layout article pre{width:100%;max-width:100%}
+}

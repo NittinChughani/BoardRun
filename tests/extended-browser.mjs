@@ -169,7 +169,10 @@ try{
   for(const route of ["home","projects","library","docs","board","waveforms","workspace"]){
    await page.evaluate(route=>location.hash=route,route);
    await wait(page,route=>document.body.dataset.page===route,route);
-   const overflow=await page.evaluate(()=>({width:innerWidth,scrollWidth:document.documentElement.scrollWidth,offenders:[...document.querySelectorAll("body *")].filter(e=>e.getClientRects().length&&e.getBoundingClientRect().right>innerWidth+1).slice(0,12).map(e=>({tag:e.tagName,id:e.id,cls:String(e.className),right:Math.round(e.getBoundingClientRect().right)}))}));
+   const overflow=await page.evaluate(()=>({
+    width:innerWidth,scrollWidth:document.documentElement.scrollWidth,scrollX:window.scrollX,
+    offenders:[...document.querySelectorAll("body *")].filter(e=>e.getClientRects().length&&!e.closest("#site-navigation")&&(e.getBoundingClientRect().right>innerWidth+1||e.scrollWidth>e.clientWidth+2&&getComputedStyle(e).overflowX==="visible")).slice(0,15).map(e=>({tag:e.tagName,id:e.id,cls:String(e.className),right:Math.round(e.getBoundingClientRect().right),client:e.clientWidth,scroll:e.scrollWidth,text:e.textContent.slice(0,60)}))
+   }));
    assert.ok(overflow.scrollWidth<=overflow.width,"Horizontal overflow on "+route+": "+JSON.stringify(overflow));
    if(route==="docs"){assert.ok(await page.locator("#doc-local pre").evaluate(e=>e.getBoundingClientRect().right<=innerWidth&&e.getBoundingClientRect().left>=0),"Local setup command block must fit viewport");await page.screenshot({path:"build/layout-checks/titanium-mobile-docs.png",fullPage:true});}
    if(route==="home"||route==="board"||route==="workspace")await page.screenshot({path:"build/layout-checks/titanium-mobile-"+route+".png",fullPage:true});

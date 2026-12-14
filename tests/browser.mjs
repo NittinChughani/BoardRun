@@ -68,7 +68,12 @@ try{
   assert.equal(await page.evaluate(async()=>{const image=new Image();image.src=document.querySelector('link[rel="icon"]').href;await image.decode();return image.naturalWidth;}),48);
   assert.equal(await page.evaluate(async()=>{const image=new Image();image.src="./boardrun-logo.webp";await image.decode();return image.naturalWidth;}),128);
   await page.unroute("**/viewer.js*",holdViewer);
-  await waitForCondition(page,()=>document.querySelector("#wave-loading").dataset.loading==="false");
+  // Startup includes a bounded compiler request, runtime initialization and
+  // first command. Each has its own 30s production watchdog; the test's
+  // observation window must cover the complete sequence, not just one stage.
+  await waitForCondition(page,()=>document.querySelector("#wave-loading").dataset.loading==="false",{},{timeout:100000}).catch(async e=>{
+   throw Error(e.message+"; live="+await page.locator("#live-info").textContent()+"; board="+await page.locator("#status").textContent()+"; errors="+JSON.stringify(errors));
+  });
   assert.equal(await page.locator("#board-boot,#code-boot,.boot-file,.boot-tab").count(),0);
   assert.equal(await page.locator("#wave-loading .skeleton-wave").isHidden(),true);
   // A fresh starter must drive a real zero before any interaction.

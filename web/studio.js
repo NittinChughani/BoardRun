@@ -22,7 +22,7 @@ function route(){
  if(name==="workspace"&&raw[0]&&body.classList.contains("explorer-collapsed"))$("explorer-toggle").click();
  if(name==="library")renderLibrary();
  window.scrollTo({top:0,behavior:"instant"});
- if(name==="docs"&&["start","mapping","clock","local"].includes(raw[1]))requestAnimationFrame(()=>$("doc-"+raw[1]).scrollIntoView({block:"start"}));
+ if(name==="docs"&&["start","mapping","clock","local"].includes(raw[1]))requestAnimationFrame(()=>{const section=$("doc-"+raw[1]);window.scrollTo({top:Math.max(0,section.getBoundingClientRect().top+window.scrollY-document.querySelector(".app-header").offsetHeight-12),left:0,behavior:"instant"});});
 }
 function openProject(id){
  const s=$("project-select");
