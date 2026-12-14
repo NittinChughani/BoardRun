@@ -67,7 +67,7 @@ try{
   assert.equal(await page.locator(".site-footer .creator-credit strong").textContent(),"Created by Nittin Chughani");
   assert.equal(await page.locator("#workspace-version").isHidden(),true);
   assert.equal(await page.locator(".section-index,.motion-arrow").count(),0);
-  assert.equal(await page.locator('link[rel="icon"]').getAttribute("href"),"./boardrun-mark.svg?v=0.9.2");
+  assert.equal(await page.locator('link[rel="icon"]').getAttribute("href"),"./boardrun-mark.svg?v=0.9.3");
   assert.equal(await page.evaluate(async()=>{const image=new Image();image.src=document.querySelector('link[rel="icon"]').href;await image.decode();return image.naturalWidth;}),128);
   assert.equal(await page.evaluate(async()=>{const image=new Image();image.src="./boardrun-logo.webp";await image.decode();return image.naturalWidth;}),128);
   await page.unroute("**/viewer.js*",holdViewer);
@@ -85,7 +85,19 @@ try{
   assert.equal(await page.locator("#board-segment-0-6").getAttribute("data-state"),"0");
   assert.equal(await page.locator("#board-display-status").getAttribute("visibility"),"hidden");
   assert.match(await page.locator("#live-info").textContent(),/persistent state/);
-  // Use real pointer input (including labels), not the debug latch.
+  // Verify default latch mode, then exercise real pointer holds separately.
+  assert.equal(await page.locator("#button-latch").isChecked(),true);
+  for(let i=0;i<4;i++){
+   const target=page.locator("#board-button-"+i),expected=(1<<i).toString(2).padStart(4,"0");
+   await target.click();assert.equal(await target.getAttribute("aria-pressed"),"true");
+   await waitForCondition(page,v=>document.querySelector("#live-info").textContent.startsWith("Browser RTL")&&document.querySelector("#signal-buttons").textContent===v,expected,{timeout:45000});
+   assert.equal(await target.getAttribute("aria-pressed"),"true");
+   await target.click();assert.equal(await target.getAttribute("aria-pressed"),"false");
+   await waitForCondition(page,()=>document.querySelector("#live-info").textContent.startsWith("Browser RTL")&&document.querySelector("#signal-buttons").textContent==="0000",{},{timeout:45000});
+  }
+  await page.locator("#button-latch").uncheck();
+  assert.match(await page.locator("#button-mode-hint").textContent(),/Hold BTN/);
+  // Use real pointer input (including labels) in momentary mode.
   await page.locator("#board-switch-0 text").click();
   await page.locator("#board-switch-1 text").click();
   await page.locator("#board-switch-4 text").click();
@@ -104,6 +116,7 @@ try{
   }finally{await page.mouse.up();}
   await waitForCondition(page,()=>document.querySelector("#live-info").textContent.startsWith("Browser RTL")&&document.querySelector("#signal-buttons").textContent==="0000",{},{timeout:45000});
   assert.equal(await page.locator("#signal-segments").textContent(),"10110000");
+  await page.locator("#button-latch").check();
   await page.locator("#live-reset").click();
   await waitForCondition(page,()=>document.querySelector("#live-info").textContent.startsWith("Browser RTL")&&document.querySelector("#signal-leds").textContent==="00000000",{},{timeout:45000});
   assert.equal(await page.locator("#editor-name").isVisible(),false);
@@ -182,7 +195,7 @@ try{
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   await page.setViewportSize({width:1280,height:800});
   assert.equal(await page.locator("#update-card").isHidden(),true);
-  await page.route("**/release.json*",route=>route.fulfill({json:{version:"0.9.3",summary:"Test update"}}));
+  await page.route("**/release.json*",route=>route.fulfill({json:{version:"0.9.4",summary:"Test update"}}));
   await page.evaluate(()=>window.dispatchEvent(new Event("focus")));
   await page.locator("#update-card").waitFor({state:"visible"});
   assert.equal(await page.locator("#update-title").textContent(),"BoardRun update available");
@@ -190,26 +203,26 @@ try{
   const toast=await page.locator("#update-card").boundingBox();assert.ok(toast.width<=360&&Math.abs(toast.x+toast.width-1260)<2&&Math.abs(toast.y+toast.height-780)<2);
   // Click the real refresh action. The mock server still serves this build,
   // so the requested version is pending rather than falsely marked installed.
-  await Promise.all([page.waitForURL(/release=0\.9\.3.*refresh=/),page.locator("#update-action").click()]);
+  await Promise.all([page.waitForURL(/release=0\.9\.4.*refresh=/),page.locator("#update-action").click()]);
   await page.locator("#board-svg").waitFor();
   await page.locator("#update-retry").waitFor({state:"visible"});
-  assert.equal(await page.locator("#workspace-version").textContent(),"v0.9.2");
+  assert.equal(await page.locator("#workspace-version").textContent(),"v0.9.3");
   await page.evaluate(()=>window.dispatchEvent(new Event("focus")));
   assert.equal(await page.locator("#update-card").isHidden(),true);
   await page.reload();
   await page.locator("#update-retry").waitFor({state:"visible"});
   assert.equal(await page.locator("#update-card").isHidden(),true);
   await page.unroute("**/release.json*");
-  await page.route("**/release.json*",route=>route.fulfill({json:{version:"0.9.4",summary:"Next release"}}));
+  await page.route("**/release.json*",route=>route.fulfill({json:{version:"0.9.5",summary:"Next release"}}));
   await page.evaluate(()=>window.dispatchEvent(new Event("focus")));
   await page.locator("#update-card").waitFor({state:"visible"});
   await page.locator("#update-dismiss").click();
   assert.equal(await page.locator("#update-card").isHidden(),true);
   await page.unroute("**/release.json*");
-  assert.ok(await page.evaluate(()=>[...document.scripts].filter(s=>s.type==="module").every(s=>s.src.includes("?v=0.9.2"))));
-  assert.ok(await page.evaluate(()=>performance.getEntriesByType("resource").some(e=>e.name.includes("/release.js?v=0.9.2"))));
-  await page.evaluate(()=>sessionStorage.setItem("boardrun.update.v2",JSON.stringify({pending:"0.9.2",dismissed:null})));
-  await page.goto("http://127.0.0.1:8765/web/?release=0.9.2");
+  assert.ok(await page.evaluate(()=>[...document.scripts].filter(s=>s.type==="module").every(s=>s.src.includes("?v=0.9.3"))));
+  assert.ok(await page.evaluate(()=>performance.getEntriesByType("resource").some(e=>e.name.includes("/release.js?v=0.9.3"))));
+  await page.evaluate(()=>sessionStorage.setItem("boardrun.update.v2",JSON.stringify({pending:"0.9.3",dismissed:null})));
+  await page.goto("http://127.0.0.1:8765/web/?release=0.9.3");
   await page.locator("#board-svg").waitFor();
   assert.equal(await page.locator("#update-retry").isHidden(),true);
   assert.equal(await page.locator("#update-card").isHidden(),true);
@@ -226,6 +239,7 @@ try{
   assert.equal(await page.locator("#wave-loading .sk-wave-lane").count(),3);
   assert.equal(await page.locator("#trace-loading .sk-scrub").isVisible(),true);
   assert.equal(await page.locator("#board-svg").isVisible(),true);
+  assert.equal(await page.locator(".board-lever").first().evaluate(e=>getComputedStyle(e).transitionDuration),"0s");
   assert.equal(await page.locator("#code-boot").count(),0);
   assert.equal(await page.locator("#console-loading .skeleton-lines i").first().evaluate(e=>getComputedStyle(e).animationName),"br-skeleton-shimmer");
   assert.equal(await page.locator("#editor-code").isVisible(),true);
