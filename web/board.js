@@ -53,7 +53,8 @@ export function createBoard(host,onToggle,isLatched=()=>false){
  const displayStatus=text(126,111,"DISPLAY X / Z",6);displayStatus.id="board-display-status";displayStatus.setAttribute("fill","#dca950");
  function control(kind,i,x,y,w,h){const g=make("g",{id:"board-"+(kind==="switches"?"switch":"button")+"-"+i,role:"button",tabindex:0,"aria-label":"Board "+(kind==="switches"?"SW":"BTN")+i,"aria-pressed":"false","aria-disabled":"true",class:"board-input"},svg);
   const title=make("title",{},g);title.textContent=(kind==="switches"?"Switch ":"Pushbutton ")+i;
-  rect(x-3,y-3,w+6,h+15,"transparent",g,{class:"board-hit",rx:2});
+  // Explicit SVG hit testing, independent of alpha and animated surface geometry.
+  rect(x-3,y-3,w+6,h+15,"#000",g,{class:"board-hit",rx:2,"fill-opacity":0,"pointer-events":"all"});
   bindBoardInput(g,kind,pressed=>onToggle(kind,i,pressed),isLatched);return g;}
  for(let i=0;i<8;i++){const x=392-i*28;
   lights[i]=rect(x-7,240,14,10,"#35483c",svg,{id:"board-led-"+i,rx:.5});text(x,236,"LD"+i,5);
@@ -67,8 +68,8 @@ export function createBoard(host,onToggle,isLatched=()=>false){
  function inputState(g,v){attr(g,"data-state",v);attr(g,"aria-pressed",v==="1");}
  let lastSw=null,lastBtn=null;
  function applyInputs(sw,btn){
-  if(sw!==lastSw){for(let i=0;i<8;i++){const v=bit(sw,i),{g,lever}=switches[i];inputState(g,v);fill(lever,v,"#c7fa79","#e1e8de");}lastSw=sw;}
-  if(btn!==lastBtn){for(let i=0;i<4;i++){const v=bit(btn,i),{g,cap}=buttons[i];inputState(g,v);fill(cap,v,"#a6dc68","#293330");}lastBtn=btn;}
+  if(sw!==lastSw){for(let i=0;i<8;i++){const v=bit(sw,i),{g,lever}=switches[i];inputState(g,v);attr(lever,"y",v==="1"?268:283);fill(lever,v,"#c7fa79","#e1e8de");}lastSw=sw;}
+  if(btn!==lastBtn){for(let i=0;i<4;i++){const v=bit(btn,i),{g,cap}=buttons[i];inputState(g,v);attr(cap,"r",v==="1"?6.2:7.5);fill(cap,v,"#a6dc68","#293330");}lastBtn=btn;}
  }
  function apply(s,scan=null){attr(svg,"data-display-mode",scan?"scan":"instant");for(let i=0;i<8;i++)fill(lights[i],bit(s.leds,i));let uncertain=false;for(let i=0;i<4;i++)for(let j=0;j<8;j++){const v=scan?(scan[i]?digitState({anodes:["1110","1101","1011","0111"][i],segments:scan[i]},i,j):"0"):digitState(s,i,j),el=digits[i][j];fill(el,v,"#ff583f","#3c4843","#3c4843");if(v==="x"||v==="z")uncertain=true;}const label=uncertain?"DISPLAY X / Z":scan?"SCAN PREVIEW":"";if(displayStatus.textContent!==label)displayStatus.textContent=label;attr(displayStatus,"fill",uncertain?"#dca950":"#d9e3cc");attr(displayStatus,"visibility",uncertain||scan?"visible":"hidden");fill(clock,s.clock);}
  let wasEnabled=null;
