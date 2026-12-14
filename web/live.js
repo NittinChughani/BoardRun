@@ -109,7 +109,7 @@ function chooseDesign(project,preferred,requireComplete=false){
 export async function setupLive({load,fail,stop,clearLive,getProject,setBoardEnabled=()=>{},setLoading=()=>{},showInputs=()=>{},setPlaybackBusy=()=>{}}){
  const $=id=>document.getElementById(id),panel=$("live-panel"),info=$("live-info");
  let local=false,project=null,top=null,mapping=null,portInfo=null,signature=null,compiled=null,browserSelected=false;
- if(location.hostname==="127.0.0.1")try{const r=await fetch("/api/live",{cache:"no-store"});if(r.ok&&(await r.json()).available===true)local=true;}catch{}
+ if(location.hostname==="127.0.0.1")try{const r=await fetch("/api/live",{cache:"no-store",signal:AbortSignal.timeout(5000)});if(r.ok&&(await r.json()).available===true)local=true;}catch{}
  const storageKey="boardrun.live.config.v1";
  try{const saved=JSON.parse(localStorage.getItem(storageKey)||"null");if(saved&&typeof saved.top==="string"&&typeof saved.map==="string"){$("live-top").value=saved.top;$("live-map").value=saved.map;}}catch{}
  function saveConfig(){try{localStorage.setItem(storageKey,JSON.stringify({top:$("live-top").value,map:$("live-map").value}));}catch{}}

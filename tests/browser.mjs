@@ -64,11 +64,16 @@ try{
   }finally{releaseBoot();}
   await page.locator("#board-svg").waitFor();
   assert.equal(await page.title(),"BoardRun | Virtual FPGA Board Simulator");
-  assert.equal(await page.locator('link[rel="icon"]').getAttribute("href"),"./favicon.png?v=0.9.0");
+  assert.equal(await page.locator('link[rel="icon"]').getAttribute("href"),"./favicon.png?v=0.9.1");
   assert.equal(await page.evaluate(async()=>{const image=new Image();image.src=document.querySelector('link[rel="icon"]').href;await image.decode();return image.naturalWidth;}),48);
   assert.equal(await page.evaluate(async()=>{const image=new Image();image.src="./boardrun-logo.webp";await image.decode();return image.naturalWidth;}),128);
   await page.unroute("**/viewer.js*",holdViewer);
-  await waitForCondition(page,()=>document.querySelector("#wave-loading").dataset.loading==="false");
+  // Startup includes a bounded compiler request, runtime initialization and
+  // first command. Each has its own 30s production watchdog; the test's
+  // observation window must cover the complete sequence, not just one stage.
+  await waitForCondition(page,()=>document.querySelector("#wave-loading").dataset.loading==="false",{},{timeout:100000}).catch(async e=>{
+   throw Error(e.message+"; live="+await page.locator("#live-info").textContent()+"; board="+await page.locator("#status").textContent()+"; errors="+JSON.stringify(errors));
+  });
   assert.equal(await page.locator("#board-boot,#code-boot,.boot-file,.boot-tab").count(),0);
   assert.equal(await page.locator("#wave-loading .skeleton-wave").isHidden(),true);
   // A fresh starter must drive a real zero before any interaction.
@@ -104,10 +109,10 @@ try{
   assert.equal(await page.locator("#toolbar-step,#toolbar-reset").count(),0);
   assert.equal(await page.locator("#live-step").isVisible(),true);
   assert.equal(await page.locator("#live-reset").isVisible(),true);
-  assert.equal(await page.locator("html").evaluate(e=>getComputedStyle(e).backgroundColor),"rgb(14, 14, 16)");
-  assert.equal(await page.locator("#editor-pane").evaluate(e=>getComputedStyle(e).backgroundColor),"rgb(23, 23, 25)");
-  assert.equal(await page.locator(".code-shell").evaluate(e=>getComputedStyle(e).backgroundColor),"rgb(30, 34, 42)");
-  assert.equal(await page.locator("#editor-run").evaluate(e=>getComputedStyle(e).backgroundColor),"rgb(185, 239, 128)");
+  assert.equal(await page.locator("html").evaluate(e=>getComputedStyle(e).backgroundColor),"rgb(16, 16, 16)");
+  assert.equal(await page.locator("#editor-pane").evaluate(e=>getComputedStyle(e).backgroundColor),"rgb(32, 32, 34)");
+  assert.equal(await page.locator(".code-shell").evaluate(e=>getComputedStyle(e).backgroundColor),"rgb(25, 26, 28)");
+  assert.equal(await page.locator("#editor-run").evaluate(e=>getComputedStyle(e).backgroundColor),"rgb(216, 217, 220)");
   assert.equal(await page.locator("body").getAttribute("data-layout"),"workbench");
   assert.equal(await page.locator("#editor-pane").isVisible(),true);
   assert.equal(await page.locator("#hardware-pane").isVisible(),true);
@@ -174,7 +179,7 @@ try{
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   await page.setViewportSize({width:1280,height:800});
   assert.equal(await page.locator("#update-card").isHidden(),true);
-  await page.route("**/release.json*",route=>route.fulfill({json:{version:"0.9.1",summary:"Test update"}}));
+  await page.route("**/release.json*",route=>route.fulfill({json:{version:"0.9.2",summary:"Test update"}}));
   await page.evaluate(()=>window.dispatchEvent(new Event("focus")));
   await page.locator("#update-card").waitFor({state:"visible"});
   assert.equal(await page.locator("#update-title").textContent(),"BoardRun update available");
@@ -182,26 +187,26 @@ try{
   const toast=await page.locator("#update-card").boundingBox();assert.ok(toast.width<=360&&Math.abs(toast.x+toast.width-1260)<2&&Math.abs(toast.y+toast.height-780)<2);
   // Click the real refresh action. The mock server still serves this build,
   // so the requested version is pending rather than falsely marked installed.
-  await Promise.all([page.waitForURL(/release=0\.9\.1.*refresh=/),page.locator("#update-action").click()]);
+  await Promise.all([page.waitForURL(/release=0\.9\.2.*refresh=/),page.locator("#update-action").click()]);
   await page.locator("#board-svg").waitFor();
   await page.locator("#update-retry").waitFor({state:"visible"});
-  assert.equal(await page.locator("#workspace-version").textContent(),"v0.9.0");
+  assert.equal(await page.locator("#workspace-version").textContent(),"v0.9.1");
   await page.evaluate(()=>window.dispatchEvent(new Event("focus")));
   assert.equal(await page.locator("#update-card").isHidden(),true);
   await page.reload();
   await page.locator("#update-retry").waitFor({state:"visible"});
   assert.equal(await page.locator("#update-card").isHidden(),true);
   await page.unroute("**/release.json*");
-  await page.route("**/release.json*",route=>route.fulfill({json:{version:"0.9.2",summary:"Next release"}}));
+  await page.route("**/release.json*",route=>route.fulfill({json:{version:"0.9.3",summary:"Next release"}}));
   await page.evaluate(()=>window.dispatchEvent(new Event("focus")));
   await page.locator("#update-card").waitFor({state:"visible"});
   await page.locator("#update-dismiss").click();
   assert.equal(await page.locator("#update-card").isHidden(),true);
   await page.unroute("**/release.json*");
-  assert.ok(await page.evaluate(()=>[...document.scripts].filter(s=>s.type==="module").every(s=>s.src.includes("?v=0.9.0"))));
-  assert.ok(await page.evaluate(()=>performance.getEntriesByType("resource").some(e=>e.name.includes("/release.js?v=0.9.0"))));
-  await page.evaluate(()=>sessionStorage.setItem("boardrun.update.v2",JSON.stringify({pending:"0.9.0",dismissed:null})));
-  await page.goto("http://127.0.0.1:8765/web/?release=0.9.0");
+  assert.ok(await page.evaluate(()=>[...document.scripts].filter(s=>s.type==="module").every(s=>s.src.includes("?v=0.9.1"))));
+  assert.ok(await page.evaluate(()=>performance.getEntriesByType("resource").some(e=>e.name.includes("/release.js?v=0.9.1"))));
+  await page.evaluate(()=>sessionStorage.setItem("boardrun.update.v2",JSON.stringify({pending:"0.9.1",dismissed:null})));
+  await page.goto("http://127.0.0.1:8765/web/?release=0.9.1");
   await page.locator("#board-svg").waitFor();
   assert.equal(await page.locator("#update-retry").isHidden(),true);
   assert.equal(await page.locator("#update-card").isHidden(),true);

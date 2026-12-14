@@ -4,7 +4,7 @@ export const MAX_BATCH=1000000;
 // The marker is emitted only after the standalone runtime passes verification.
 export async function hasPersistentRuntime(){
  try{
-  const response=await fetch(new URL("./persistent-engine/ready.json",import.meta.url),{cache:"no-store"});
+  const response=await fetch(new URL("./persistent-engine/ready.json",import.meta.url),{cache:"no-store",signal:AbortSignal.timeout(8000)});
   if(!response.ok)return false;
   const info=await response.json();
   return info.protocol===1;
