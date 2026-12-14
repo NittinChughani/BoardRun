@@ -1,3 +1,4 @@
+import {waitForCondition} from "./wait-condition.mjs";
 import assert from "node:assert/strict";
 import {spawn} from "node:child_process";
 import {readFile,mkdir} from "node:fs/promises";
@@ -33,7 +34,7 @@ assert.throws(()=>parseVCD(raw,JSON.parse('{"constructor":"d.bus"}')),/Invalid b
 
 const origin="http://127.0.0.1:8767";
 const server=spawn("python3",["-m","http.server","8767","--bind","127.0.0.1","--directory","dist"],{stdio:"ignore"});
-const wait=(page,expression,arg)=>page.waitForFunction(expression,arg,{timeout:60000});
+const wait=(page,expression,arg)=>waitForCondition(page,expression,arg,{timeout:60000});
 const idle=page=>wait(page,()=>document.querySelector("#live-info").textContent.startsWith("Browser RTL"));
 let browser;
 try{
