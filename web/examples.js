@@ -15,7 +15,7 @@ export const DLD_EXAMPLES=[
       },
       {
         "name": "logic_gates_tb.v",
-        "content": "`timescale 1ns/1ps\nmodule logic_gates_tb;\nreg [7:0] sw=0; wire [7:0] led; logic_gates dut(sw,led); integer i;\ninitial begin $dumpfile(\"wave.vcd\"); $dumpvars(0,logic_gates_tb);\nfor(i=0;i<4;i=i+1) begin sw=i; #10;\nif(led!=={2'b00,~sw[0],sw[0]^sw[1],sw[0]|sw[1],sw[0]&sw[1],sw[1],sw[0]}) $fatal(1,\"gates\");\nend $finish; end\nendmodule\n"
+        "content": "`timescale 1ns/1ps\nmodule logic_gates_tb;\nreg [7:0] sw=0; wire [7:0] led; logic_gates dut(sw,led); integer i;\ninitial begin $dumpfile(\"wave.vcd\"); $dumpvars(0,logic_gates_tb);\nfor(i=0;i<4;i=i+1) begin sw=i; #10;\ncase(i)\n0:if(led!==8'h20) $fatal(1,\"gates 00\");\n1:if(led!==8'h19) $fatal(1,\"gates 01\");\n2:if(led!==8'h3a) $fatal(1,\"gates 10\");\n3:if(led!==8'h0f) $fatal(1,\"gates 11\");\nendcase\nend $finish; end\nendmodule\n"
       }
     ],
     "tb": "logic_gates_tb",
@@ -225,6 +225,35 @@ export const DLD_EXAMPLES=[
       "leds": "up_down_counter_tb.led",
       "segments": "up_down_counter_tb.seg",
       "anodes": "up_down_counter_tb.an"
+    }
+  },
+  {
+    "key": "svcounter",
+    "name": "SystemVerilog counter",
+    "top": "sv_counter",
+    "tb": "sv_counter_tb",
+    "tip": "BTN0 resets; SW0 enables an always_ff counter.",
+    "files": [
+      {
+        "name": "sv_counter.sv",
+        "content": "module sv_counter #(parameter integer WIDTH=8)(\n input logic clk, input logic [3:0] btn, input logic [7:0] sw,\n output logic [WIDTH-1:0] led\n);\nlogic [WIDTH-1:0] next_count;\nalways_comb begin\n next_count=led;\n if(sw[0]) next_count=led+1'b1;\nend\nalways_ff @(posedge clk or posedge btn[0]) begin\n if(btn[0]) led<=0; else led<=next_count;\nend\nendmodule\n"
+      },
+      {
+        "name": "sv_counter_tb.sv",
+        "content": "`timescale 1ns/1ps\nmodule sv_counter_tb;\nlogic clk=0;\nlogic [3:0] btn=0;\nlogic [7:0] sw=0;\nwire [7:0] led;\nsv_counter dut(clk,btn,sw,led);\ntask pulse; begin #5 clk=1; #5 clk=0; end endtask\ninitial begin\n $dumpfile(\"wave.vcd\"); $dumpvars(0,sv_counter_tb);\n #1 btn=1; #1 btn=0; sw=1; repeat(3) pulse;\n assert(led==8'd3) else $fatal(1,\"SystemVerilog count\");\n sw=0; pulse; assert(led==8'd3) else $fatal(1,\"enable\");\n $finish;\nend\nendmodule\n"
+      }
+    ],
+    "map": {
+      "clock": "clk",
+      "buttons": "btn",
+      "switches": "sw",
+      "leds": "led"
+    },
+    "trace": {
+      "clock": "sv_counter_tb.clk",
+      "buttons": "sv_counter_tb.btn",
+      "switches": "sv_counter_tb.sw",
+      "leds": "sv_counter_tb.led"
     }
   }
 ];

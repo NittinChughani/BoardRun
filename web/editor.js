@@ -224,7 +224,7 @@ export function setupEditor({load,clear,onCompile=()=>{}}){
   function hideCompletion(){complete.hidden=true;candidates=[];}
   function showCompletion(){
    if(code.selectionStart!==code.selectionEnd){hideCompletion();return;}
-   const prefix=code.value.slice(0,code.selectionStart).match(/[A-Za-z_$][A-Za-z0-9_$]*$/)?.[0]||"";
+   const prefix=code.value.slice(Math.max(0,code.selectionStart-128),code.selectionStart).match(/[A-Za-z_$][A-Za-z0-9_$]*$/)?.[0]||"";
    candidates=completionItems(files,prefix);chosen=0;completionStart=code.selectionStart-prefix.length;
    complete.replaceChildren();complete.hidden=!candidates.length;
    for(const [i,value] of candidates.entries()){
@@ -235,7 +235,7 @@ export function setupEditor({load,clear,onCompile=()=>{}}){
    if(!candidates[i])return;
    code.setRangeText(candidates[i],completionStart,code.selectionStart,"end");files[active].content=code.value;hideCompletion();position();save();code.focus();
   }
-  code.addEventListener("input",showCompletion);
+  code.addEventListener("input",()=>{if(code.value.length<=65536)showCompletion();else hideCompletion();});
   code.addEventListener("blur",hideCompletion);
   code.addEventListener("click",hideCompletion);
   code.addEventListener("keydown",e=>{

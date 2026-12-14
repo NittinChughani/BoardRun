@@ -47,6 +47,6 @@ export const COMPLETIONS=["module","endmodule","input","output","inout","wire","
 export function completionItems(files,prefix){
  if(!/^[A-Za-z_$][A-Za-z0-9_$]*$/.test(prefix)||prefix.length<2)return [];
  const ids=new Set(COMPLETIONS);
- for(const f of files)for(const m of f.content.matchAll(/\b(?:module|wire|reg|logic|input|output|parameter|localparam)\s+(?:\[[^\]\n]{1,60}\]\s*)?([A-Za-z_][A-Za-z0-9_$]*)\b/g)){ids.add(m[1]);if(ids.size>500)break;}
+ for(const f of files)for(const m of f.content.slice(0,65536).matchAll(/\b(?:module|wire|reg|logic|input|output|parameter|localparam)\s+(?:\[[^\]\n]{1,60}\]\s*)?([A-Za-z_][A-Za-z0-9_$]*)\b/g)){ids.add(m[1]);if(ids.size>500)break;}
  return [...ids].filter(n=>n.startsWith(prefix)&&n!==prefix).sort().slice(0,8);
 }

@@ -44,6 +44,8 @@ The starter circuit inverts its LEDs while BTN0 is held. For a direct switch-to-
 
 ## How BoardRun works
 
+> Current implementation: the published browser build uses the persistent VVP worker described in [persistent-engine.md](persistent-engine.md). The replay architecture below documents the optional fallback and the earlier engine. Fast live traces are sampled and bounded; full internal waveform capture is available via testbenches.
+
 ### 1. Two distinct simulation modes
 
 **Testbench simulation** executes a chosen top module, including the stimulus, delays and assertions described by the testbench. It can produce a recorded VCD trace for playback and analysis.
@@ -241,9 +243,9 @@ The production browser live engine currently supports up to 512 input events and
 
 ### Persistent engine development
 
-A separate Asyncify-enabled Icarus runtime has passed its dedicated state-retention test, including one million simulated clock cycles without restarting the runtime. This is a verified prototype, **not the production browser board engine**.
+A separate Asyncify-enabled Icarus runtime has passed its dedicated state-retention test, including one million simulated clock cycles without restarting the runtime. This runtime is used by verified Pages builds.
 
-Integrating that runtime into the browser worker, implementing bounded incremental waveform capture and testing reliable lifecycle handling remain the next engineering milestones. See [persistent engine verification](persistent-engine.md).
+The runtime is integrated into a dedicated browser worker with bounded sampled board capture and lifecycle controls. Continuous exact wall-clock FPGA timing and full incremental internal-net capture remain outside the current scope. See [persistent engine verification](persistent-engine.md).
 
 ## Project structure
 

@@ -16,11 +16,12 @@ BoardRun is a browser-based FPGA laboratory inspired by the Digilent Nexys2. Wri
 - Interactive Nexys2 board: eight switches, four pushbuttons, eight LEDs and four seven-segment digits.
 - Independent clock controls, testbench execution, port detection and supported UCF mapping.
 - Multi-file HDL editor, source diagnostics, waveform analysis and VCD export.
-- Responsive workspace, example circuits and local project storage.
+- Responsive workspace, DLD example library, HDL completion and multiple local projects with import/export.
+- Installable PWA with offline operation after the static assets have been cached.
 
 ## How it works
 
-BoardRun compiles HDL and displays the actual simulation results. **Compile & run** executes a testbench and displays recorded waveforms; **Detect & connect** maps a circuit's inputs and outputs to the virtual board for interactive testing. Switches and buttons change input levels independently of the clock. The board renders the resulting signals rather than calculating its own circuit outputs.
+BoardRun compiles HDL and displays the actual simulation results. **Compile & run** executes a testbench and displays recorded waveforms; **Detect & connect** maps a circuit's inputs and outputs to the virtual board for interactive testing. Switches and buttons change input levels independently of the clock. The published app retains the RTL scheduler between commands; fast clock batches advance actual HDL without replaying previous input history. The board renders the resulting signals rather than calculating its own circuit outputs.
 
 Try the built-in **Switch display** example: turn on SW0 and SW1 to display hexadecimal 3. Add SW4 and hold BTN0 to display 1 from the upper four bits. Release BTN0 to return to 3.
 
@@ -72,7 +73,7 @@ npm run build:pages
 python -m http.server 8000 --bind 127.0.0.1 --directory dist
 ```
 
-Open **[http://127.0.0.1:8000/](http://127.0.0.1:8000/)** in your browser. Keep the server terminal open while using BoardRun. Press Ctrl+C to stop it. The first build downloads the pinned WebAssembly engine.
+Open **[http://127.0.0.1:8000/](http://127.0.0.1:8000/)** in your browser. Keep the server terminal open while using BoardRun. Press Ctrl+C to stop it. The first build downloads the pinned WebAssembly engine. A standard local build works with bounded replay; to build the same persistent runtime as the published app, use the [persistent-engine guide](docs/persistent-engine.md).
 
 ### Optional: native local simulation
 
@@ -90,9 +91,14 @@ After generating the demo and building the website:
 
 ```sh
 python -m unittest discover -s tests -v
-npx playwright install chromium
+npx playwright install chromium firefox webkit
 npm run test:browser
+npm run test:extended # requires the verified persistent runtime
 ```
+
+## Project tools
+
+Open **Projects** in the Explorer to create, switch, rename or back up projects. Import a `.boardrun.json` archive as a separate project. In Examples, select a DLD circuit and load it after confirmation. Press Ctrl+Space for keyword and local-identifier suggestions. Use your browser's Install option (where supported) after loading the online app to install BoardRun.
 
 ## Example circuits
 
@@ -105,7 +111,7 @@ npm run test:browser
 
 ## Notes
 
-BoardRun supports standard Verilog modeling styles and a subset of SystemVerilog. Live simulation currently uses bounded input replay and a slowed virtual clock, not physical FPGA timing or bitstream generation. A verified persistent-runtime prototype is not yet integrated into the live board. See the [technical guide](docs/simulation-guide.md) for detailed workings, port mapping, limits and engine attribution.
+BoardRun supports standard Verilog modeling styles and a subset of SystemVerilog. The published app retains circuit state in a persistent worker and supports batches up to one million simulated clock cycles, with bounded sampled live waveforms. This is not physical FPGA timing or bitstream generation. Optional native and standard local builds without the persistent runtime retain bounded replay. See the [technical guide](docs/simulation-guide.md) for detailed workings, port mapping, limits and engine attribution.
 
 ---
 

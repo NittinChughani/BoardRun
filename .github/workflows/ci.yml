@@ -22,7 +22,7 @@ jobs:
           node-version: '20'
       - run: sudo apt-get update && sudo apt-get install -y iverilog
       - run: npm install --no-audit --no-fund
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install --with-deps chromium firefox webkit
       - run: python3 -m boardrun.simulate --top nexys2_tb --output build/board examples/nexys2_demo.v examples/nexys2_tb.v
       - run: python3 -m boardrun.playback build/board/wave.vcd --mapping examples/nexys2_mapping.json --output build/board/playback.json
       - uses: actions/cache@v4
@@ -38,6 +38,7 @@ jobs:
       - run: printf '{"protocol":1}\n' > build/persistent-engine/ready.json
       - run: npm run build:pages -- --require-persistent
       - run: npm run test:browser
+      - run: npm run test:extended
       - uses: actions/upload-artifact@v4
         if: always()
         with:
