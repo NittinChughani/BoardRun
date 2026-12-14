@@ -239,7 +239,6 @@ try{
   assert.equal(await page.locator("#wave-loading .sk-wave-lane").count(),3);
   assert.equal(await page.locator("#trace-loading .sk-scrub").isVisible(),true);
   assert.equal(await page.locator("#board-svg").isVisible(),true);
-  assert.equal(await page.locator(".board-lever").first().evaluate(e=>getComputedStyle(e).transitionDuration),"0s");
   assert.equal(await page.locator("#code-boot").count(),0);
   assert.equal(await page.locator("#console-loading .skeleton-lines i").first().evaluate(e=>getComputedStyle(e).animationName),"br-skeleton-shimmer");
   assert.equal(await page.locator("#editor-code").isVisible(),true);
@@ -648,6 +647,7 @@ try{
   await page.locator("#mobile-board").click();
   assert.equal(await page.locator("#board-svg").isVisible(),true);
   assert.equal(await page.locator("#board-svg").evaluate(e=>getComputedStyle(e).transitionDuration),"0s");
+  assert.equal(await page.locator(".board-lever").first().evaluate(e=>getComputedStyle(e).transitionDuration),"0s");
   assert.deepEqual(errors,[]);
   console.log("Browser playback, fixed board, controls, input validation and mobile layout passed");
 }finally{await browser?.close();server.kill();}
